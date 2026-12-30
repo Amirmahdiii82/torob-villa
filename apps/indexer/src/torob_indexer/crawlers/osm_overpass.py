@@ -12,7 +12,7 @@ KORDAN_BBOX = (35.80, 50.69, 36.00, 50.91)  # (south, west, north, east)
 OVERPASS_QUERY = """
 [out:json][timeout:25];
 (
-  way["highway"~"motorway|trunk|primary|secondary|track"](35.80,50.69,36.00,50.91);
+  way["highway"~"motorway|trunk|primary|secondary|tertiary|unclassified|track"](35.80,50.69,36.00,50.91);
   way["surface"~"unpaved|gravel|dirt"](35.80,50.69,36.00,50.91);
   way["waterway"="river"](35.80,50.69,36.00,50.91);
 );

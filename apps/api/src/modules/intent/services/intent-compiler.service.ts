@@ -3,6 +3,7 @@ import { Inject, Injectable, Optional } from '@nestjs/common';
 import { z } from 'zod';
 
 import {
+  normalizePersianIntentText,
   parsePersianIntentFallback,
   type CompiledSearchIntent,
 } from '#modules/intent/domain/persian-fallback.parser.js';
@@ -19,6 +20,30 @@ export interface IntentCacheLike {
   set(key: string, value: string, ttlSeconds: number): Promise<void>;
 }
 
+export class InMemoryIntentCache implements IntentCacheLike {
+  private readonly entries = new Map<string, { value: string; expiresAt: number }>();
+
+  constructor(private readonly maxEntries = 256) {}
+
+  async get(key: string): Promise<string | null> {
+    const entry = this.entries.get(key);
+    if (!entry) return null;
+    if (Date.now() > entry.expiresAt) {
+      this.entries.delete(key);
+      return null;
+    }
+    return entry.value;
+  }
+
+  async set(key: string, value: string, ttlSeconds: number): Promise<void> {
+    if (this.entries.size >= this.maxEntries) {
+      const oldestKey = this.entries.keys().next().value;
+      if (oldestKey) this.entries.delete(oldestKey);
+    }
+    this.entries.set(key, { value, expiresAt: Date.now() + ttlSeconds * 1000 });
+  }
+}
+
 export const LLM_INTENT_OPTIONS = Symbol('LLM_INTENT_OPTIONS');
 export const INTENT_CACHE = Symbol('INTENT_CACHE');
 
@@ -26,13 +51,28 @@ const llmOutputSchema = z.object({
   guests: z.number().int().min(1).max(20),
   nights: z.number().int().min(1).max(14),
   isWeekend: z.boolean(),
-  maxBudgetToman: z.number().int().positive().optional(),
-  subregion: z.enum(['کردان', 'سهیلیه', 'چهارباغ', 'تهراندشت', 'رامجین']).optional(),
+  maxBudgetToman: z
+    .number()
+    .int()
+    .positive()
+    .nullish()
+    .transform((v) => v ?? undefined),
+  subregion: z
+    .enum(['کردان', 'سهیلیه', 'چهارباغ', 'تهراندشت', 'رامجین'])
+    .nullish()
+    .transform((v) => v ?? undefined),
   requireVerifiedWarmPool: z.boolean(),
   requireAsphaltRoad: z.boolean(),
   requireSignal4g: z.boolean(),
   requireNoStairs: z.boolean(),
 });
+
+function stripJsonCodeFence(raw: string): string {
+  return raw
+    .trim()
+    .replace(/^```(?:json)?\s*/i, '')
+    .replace(/\s*```$/, '');
+}
 
 @Injectable()
 export class IntentCompilerService {
@@ -47,7 +87,8 @@ export class IntentCompilerService {
       return parsePersianIntentFallback('');
     }
 
-    const cacheKey = `torob-villa:intent:${createHash('sha256').update(trimmed).digest('hex').slice(0, 16)}`;
+    const normalizedForKey = normalizePersianIntentText(trimmed);
+    const cacheKey = `torob-villa:intent:${createHash('sha256').update(normalizedForKey).digest('hex').slice(0, 16)}`;
     if (this.cache) {
       try {
         const hit = await this.cache.get(cacheKey);
@@ -72,7 +113,11 @@ export class IntentCompilerService {
       }
     }
 
-    return parsePersianIntentFallback(trimmed);
+    const fallback = parsePersianIntentFallback(trimmed);
+    if (this.cache) {
+      await this.cache.set(cacheKey, JSON.stringify(fallback), 900).catch(() => undefined);
+    }
+    return fallback;
   }
 
   private async tryLlmCompile(
@@ -108,7 +153,7 @@ export class IntentCompilerService {
       };
       const content = payload.choices?.[0]?.message?.content;
       if (!content) return null;
-      const validated = llmOutputSchema.safeParse(JSON.parse(content));
+      const validated = llmOutputSchema.safeParse(JSON.parse(stripJsonCodeFence(content)));
       return validated.success ? validated.data : null;
     } catch {
       return null;

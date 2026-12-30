@@ -96,5 +96,9 @@ describe('TorobVilla HTTP Contract (E2E)', () => {
     expect(intent.body.data.isWeekend).toBe(false);
     expect(intent.body.data.subregion).toBe('چهارباغ');
     expect(intent.body.data.requireSignal4g).toBe(true);
+
+    // Malformed percent-encoding in route params must not trigger an HTTP 500 URIError.
+    await request(app.getHttpServer()).get('/api/v1/villas/%25ZZ').expect(404);
+    await request(app.getHttpServer()).get('/api/v1/geo/villas/%25ZZ/intersection').expect(404);
   });
 });

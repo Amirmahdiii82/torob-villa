@@ -36,8 +36,11 @@ _CHAR_MAP = str.maketrans(
         "٩": "9",
     }
 )
-_PHONE_RE = re.compile(r"(?:\+98|0098|0)?(?:9\d{9}|26\d{8}|21\d{8})")
+_PHONE_RE = re.compile(
+    r"(?<!\d)(?:\+98|0098|0)?[\s\-]?(?:9\d{2}[\s\-]?\d{3}[\s\-]?\d{4}|(?:26|21)[\s\-]?\d{4}[\s\-]?\d{4})(?!\d)"
+)
 _WHITESPACE_RE = re.compile(r"\s+")
+_RIAL_ALIASES = frozenset({"IRR", "RIAL", "ریال"})
 
 # Verified 1405 Iranian OTA platform checkout & guest-protection policies.
 PLATFORM_POLICY: dict[PlatformId, dict[str, Any]] = {
@@ -57,9 +60,15 @@ def strip_pii(text: str) -> str:
     return _PHONE_RE.sub("[حذف-تلفن]", text)
 
 
-def _to_toman(amount: float, currency: str) -> int:
-    value = round(amount)
-    return value // 10 if currency.upper() == "IRR" else value
+def _to_toman(amount: float | None, currency: str) -> int:
+    if amount is None:
+        return 0
+    if amount < 0:
+        raise ValueError(f"Price amount cannot be negative: {amount}")
+    normalized_currency = normalize_persian_text(currency).upper()
+    if normalized_currency in _RIAL_ALIASES:
+        return round(amount / 10)
+    return round(amount)
 
 
 def normalize_raw_listing(raw: dict[str, Any], platform: PlatformId) -> NormalizedOffer:

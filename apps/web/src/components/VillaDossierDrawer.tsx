@@ -85,7 +85,7 @@ export function VillaDossierDrawer({ villa, nights, guests, onClose }: VillaDoss
                 </thead>
                 <tbody className="divide-y divide-[var(--t-border-divider)]">
                   {villa.evaluatedOffers.map((o, idx) => {
-                    const isBest = idx === 0 && o.weekendAvailable;
+                    const isBest = idx === 0 && o.isAvailableForQuery;
                     return (
                       <tr
                         key={o.platformOfferId}
@@ -101,7 +101,7 @@ export function VillaDossierDrawer({ villa, nights, guests, onClose }: VillaDoss
                             {PLATFORM_LABEL[o.platform]}
                           </a>
                           <div className="text-[11px] text-[var(--t-text-sec)]">
-                            {o.weekendAvailable ? 'تقویم باز' : 'تکمیل ظرفیت'}
+                            {o.isAvailableForQuery ? 'تقویم باز' : 'تکمیل ظرفیت'}
                           </div>
                         </td>
                         <td className="py-3 px-3">

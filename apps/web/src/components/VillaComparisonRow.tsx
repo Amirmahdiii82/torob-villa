@@ -18,6 +18,9 @@ interface VillaComparisonRowProps {
   onOpenDossier: (villa: RankedVilla) => void;
 }
 
+const FALLBACK_VILLA_SVG =
+  "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 600 400'><rect width='600' height='400' fill='%23E2E8F0'/><path d='M120 290 L300 130 L480 290 Z' fill='%2394A3B8'/><rect x='180' y='240' width='240' height='100' fill='%23CBD5E1'/><rect x='235' y='310' width='130' height='26' rx='6' fill='%233468CC'/></svg>";
+
 export function VillaComparisonRow({
   villa,
   nights,
@@ -30,7 +33,7 @@ export function VillaComparisonRow({
   const otherSummary = villa.evaluatedOffers
     .slice(1)
     .map((o) =>
-      o.weekendAvailable
+      o.isAvailableForQuery
         ? `${PLATFORM_LABEL[o.platform]} ${formatShortMillion(o.pricing.realTotalToman)}`
         : `${PLATFORM_LABEL[o.platform]}: تکمیل`,
     )
@@ -47,9 +50,14 @@ export function VillaComparisonRow({
     >
       <div className="relative w-full sm:w-[250px] md:w-[270px] aspect-[3/2] shrink-0 overflow-hidden rounded-md bg-[var(--t-bg-bright)]">
         <img
-          src={villa.photos[0]}
+          src={villa.photos[0] || FALLBACK_VILLA_SVG}
           alt={villa.canonicalTitle}
           loading="lazy"
+          onError={(e) => {
+            if (e.currentTarget.src !== FALLBACK_VILLA_SVG) {
+              e.currentTarget.src = FALLBACK_VILLA_SVG;
+            }
+          }}
           className="w-full h-full object-cover"
         />
         <div

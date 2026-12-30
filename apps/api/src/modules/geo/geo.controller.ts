@@ -20,13 +20,12 @@ export class GeoController {
 
   @Get('villas/:publicId/intersection')
   getVillaIntersection(@Param('publicId') publicId: string) {
-    const decoded = decodeURIComponent(publicId);
-    const villa = this.store.findByPublicId(decoded);
+    const villa = this.store.findByPublicId(publicId);
     if (!villa) {
       throw new AppHttpException(
         HttpStatus.NOT_FOUND,
         ErrorCode.VillaNotFound,
-        `Villa '${decoded}' was not found`,
+        `Villa '${publicId}' was not found`,
       );
     }
 

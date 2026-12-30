@@ -3,6 +3,7 @@ import { Module } from '@nestjs/common';
 import { loadAppConfig } from '#config/env.config.js';
 import { IntentController } from '#modules/intent/intent.controller.js';
 import {
+  InMemoryIntentCache,
   INTENT_CACHE,
   IntentCompilerService,
   LLM_INTENT_OPTIONS,
@@ -25,7 +26,7 @@ import {
     },
     {
       provide: INTENT_CACHE,
-      useValue: null,
+      useFactory: () => new InMemoryIntentCache(256),
     },
     IntentCompilerService,
   ],

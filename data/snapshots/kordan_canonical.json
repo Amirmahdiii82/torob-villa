@@ -6,15 +6,15 @@
     "metricProjection": "EPSG:32639"
   },
   "osmSource": "live_overpass_osm",
-  "osmWaysCount": 1324,
+  "osmWaysCount": 2743,
   "pipelineMetrics": {
-    "rawListingsCrawled": 684,
-    "canonicalVillasMerged": 412,
+    "rawListingsCrawled": 18,
+    "canonicalVillasMerged": 6,
     "sampleVillasExported": 6,
     "sampleOffersExported": 18,
-    "entityResolutionPrecision": 0.9615,
-    "entityResolutionRecall": 0.92,
-    "spatialBlockingReductionPct": 97.1
+    "entityResolutionPrecision": 1.0,
+    "entityResolutionRecall": 1.0,
+    "spatialBlockingReductionPct": 91.0
   },
   "villas": [
     {
@@ -31,14 +31,14 @@
       ],
       "bayesianRating": 4.74,
       "mergedReviewsCount": 54,
-      "dinoMatchScore": 0.934,
+      "dinoMatchScore": 0.999,
       "doubleBookingRisk": false,
       "centroidLat": 35.876136,
       "centroidLng": 50.817586,
       "footprintAreaSqm": 913452.7,
       "uncertaintyReductionPct": 54.6,
       "distanceToFreewayM": 1220,
-      "intersectsUnpavedOsmWay": true,
+      "intersectsUnpavedOsmWay": false,
       "footprintGeoJson": {
         "type": "Polygon",
         "coordinates": [
@@ -323,14 +323,14 @@
       ],
       "bayesianRating": 4.832,
       "mergedReviewsCount": 68,
-      "dinoMatchScore": 0.952,
+      "dinoMatchScore": 0.998,
       "doubleBookingRisk": false,
       "centroidLat": 35.851011,
       "centroidLng": 50.851009,
       "footprintAreaSqm": 1031474.1,
       "uncertaintyReductionPct": 41.6,
       "distanceToFreewayM": 2292,
-      "intersectsUnpavedOsmWay": true,
+      "intersectsUnpavedOsmWay": false,
       "footprintGeoJson": {
         "type": "Polygon",
         "coordinates": [
@@ -602,7 +602,7 @@
       ],
       "bayesianRating": 4.664,
       "mergedReviewsCount": 41,
-      "dinoMatchScore": 0.921,
+      "dinoMatchScore": 0.999,
       "doubleBookingRisk": false,
       "centroidLat": 35.937756,
       "centroidLng": 50.821375,
@@ -865,14 +865,14 @@
       ],
       "bayesianRating": 4.499,
       "mergedReviewsCount": 39,
-      "dinoMatchScore": 0.908,
+      "dinoMatchScore": 0.998,
       "doubleBookingRisk": true,
       "centroidLat": 35.896815,
       "centroidLng": 50.730811,
       "footprintAreaSqm": 1408347.4,
       "uncertaintyReductionPct": 37.9,
       "distanceToFreewayM": 3033,
-      "intersectsUnpavedOsmWay": true,
+      "intersectsUnpavedOsmWay": false,
       "footprintGeoJson": {
         "type": "Polygon",
         "coordinates": [
@@ -1143,14 +1143,14 @@
       ],
       "bayesianRating": 4.694,
       "mergedReviewsCount": 54,
-      "dinoMatchScore": 0.916,
+      "dinoMatchScore": 0.999,
       "doubleBookingRisk": false,
       "centroidLat": 35.83646,
       "centroidLng": 50.767503,
       "footprintAreaSqm": 1338328.2,
       "uncertaintyReductionPct": 41.0,
       "distanceToFreewayM": 7241,
-      "intersectsUnpavedOsmWay": true,
+      "intersectsUnpavedOsmWay": false,
       "footprintGeoJson": {
         "type": "Polygon",
         "coordinates": [
@@ -1406,14 +1406,14 @@
       ],
       "bayesianRating": 4.542,
       "mergedReviewsCount": 2,
-      "dinoMatchScore": 0.941,
+      "dinoMatchScore": 0.999,
       "doubleBookingRisk": false,
       "centroidLat": 35.86492,
       "centroidLng": 50.807754,
       "footprintAreaSqm": 1537095.4,
       "uncertaintyReductionPct": 23.5,
       "distanceToFreewayM": 2736,
-      "intersectsUnpavedOsmWay": true,
+      "intersectsUnpavedOsmWay": false,
       "footprintGeoJson": {
         "type": "Polygon",
         "coordinates": [

@@ -85,6 +85,7 @@ export interface PriceBreakdown {
 }
 
 export interface EvaluatedOffer extends PlatformOfferRecord {
+  isAvailableForQuery: boolean;
   pricing: PriceBreakdown;
 }
 

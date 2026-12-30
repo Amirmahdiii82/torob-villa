@@ -40,6 +40,7 @@ export interface EvaluatedOffer {
   guestFeePct: number;
   complaintWindowHours: number;
   weekendAvailable: boolean;
+  isAvailableForQuery: boolean;
   obfuscatedLat: number;
   obfuscatedLng: number;
   obfuscationRadiusM: number;

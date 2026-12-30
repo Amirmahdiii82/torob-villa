@@ -134,5 +134,34 @@ describe('rankCanonicalVillas', () => {
       sortMode: 'bait_trap',
     });
     expect(baitSorted[0].publicId).toBe('bait-sorkhab');
+    expect(smartRanked[0].whyRanked).toContain('جاجیگا');
+    expect(smartRanked[0].whyRanked).not.toContain('jajiga');
+  });
+
+  it('enforces maxCapacity and marks weekend-full offers available during midweek searches', () => {
+    const smallVilla = makeVilla({
+      publicId: 'small-8-max',
+      offers: [
+        {
+          ...makeVilla({}).offers[0],
+          maxCapacity: 8,
+          weekendAvailable: false,
+        },
+      ],
+    });
+    const largeVilla = makeVilla({ publicId: 'large-14-max' });
+
+    const forTwelve = rankCanonicalVillas([smallVilla, largeVilla], {
+      ...criteria,
+      guests: 12,
+    });
+    expect(forTwelve.map((v) => v.publicId)).toEqual(['large-14-max']);
+
+    const midweekSmall = rankCanonicalVillas([smallVilla], {
+      ...criteria,
+      guests: 4,
+      isWeekend: false,
+    });
+    expect(midweekSmall[0].evaluatedOffers[0].isAvailableForQuery).toBe(true);
   });
 });

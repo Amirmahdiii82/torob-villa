@@ -55,3 +55,28 @@ def test_jajiga_zero_guest_fee_and_next_morning_complaint_window() -> None:
 
     assert offer.guest_fee_pct == 0.0
     assert offer.complaint_window_hours >= 18
+
+
+def test_normalize_handles_rial_aliases_rounding_none_prices_and_spaced_phones() -> None:
+    import pytest
+
+    raw = {
+        "id": "777",
+        "title": "ویلا سهیلیه شناسه 1239123456789",
+        "url": "https://example.com/777",
+        "min_price": None,
+        "weekend_price": 85_000_005,
+        "currency": "ریال",
+        "lat": 35.874,
+        "lng": 50.819,
+        "description": "تماس 0912 345 6789 یا 0912-345-6789",
+    }
+    offer = normalize_raw_listing(raw, platform="jabama")
+    assert offer.advertised_base_night_toman == 0
+    assert offer.weekend_night_toman == 8_500_000
+    assert "0912" not in offer.description
+    assert "1239123456789" in offer.title
+
+    bad = {**raw, "min_price": -1000}
+    with pytest.raises(ValueError, match="negative"):
+        normalize_raw_listing(bad, platform="jabama")

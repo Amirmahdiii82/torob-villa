@@ -15,8 +15,27 @@ _TO_UTM39N = Transformer.from_crs("EPSG:4326", "EPSG:32639", always_xy=True)
 _TO_WGS84 = Transformer.from_crs("EPSG:32639", "EPSG:4326", always_xy=True)
 
 UNPAVED_HIGHWAYS = frozenset({"track", "path"})
-UNPAVED_SURFACES = frozenset({"unpaved", "dirt", "gravel", "ground", "earth", "sand", "mud"})
+UNPAVED_SURFACES = frozenset(
+    {"unpaved", "dirt", "gravel", "fine_gravel", "ground", "earth", "sand", "mud"}
+)
+PAVED_HIGHWAYS = frozenset(
+    {
+        "motorway",
+        "motorway_link",
+        "trunk",
+        "trunk_link",
+        "primary",
+        "primary_link",
+        "secondary",
+        "secondary_link",
+        "tertiary",
+        "tertiary_link",
+        "residential",
+        "unclassified",
+    }
+)
 FREEWAY_HIGHWAYS = frozenset({"motorway", "motorway_link", "trunk"})
+ACCESS_CORE_RADIUS_M = 120.0
 
 
 @dataclass(frozen=True)
@@ -115,6 +134,7 @@ def audit_road_access(
     centroid_utm = foot_utm.centroid
 
     unpaved_geoms = []
+    paved_geoms = []
     freeway_geoms = []
     names_by_geom: list[tuple[Any, str | None]] = []
 
@@ -129,15 +149,23 @@ def audit_road_access(
 
         if highway in UNPAVED_HIGHWAYS or surface in UNPAVED_SURFACES:
             unpaved_geoms.append(geom_utm)
+        elif highway in PAVED_HIGHWAYS:
+            paved_geoms.append(geom_utm)
         if highway in FREEWAY_HIGHWAYS:
             freeway_geoms.append(geom_utm)
         names_by_geom.append((geom_utm, props.get("name")))
 
     intersects_unpaved = False
     if unpaved_geoms:
+        core_utm = centroid_utm.buffer(ACCESS_CORE_RADIUS_M).intersection(foot_utm)
         tree = STRtree(unpaved_geoms)
-        hits = tree.query(foot_utm, predicate="intersects")
-        intersects_unpaved = len(hits) > 0
+        hits = tree.query(core_utm, predicate="intersects")
+        if len(hits) > 0:
+            nearest_unpaved_m = min(centroid_utm.distance(unpaved_geoms[int(i)]) for i in hits)
+            nearest_paved_m = (
+                min(centroid_utm.distance(g) for g in paved_geoms) if paved_geoms else float("inf")
+            )
+            intersects_unpaved = nearest_unpaved_m < nearest_paved_m
 
     freeway_dist = 9999
     if freeway_geoms:

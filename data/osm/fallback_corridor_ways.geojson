@@ -1,0 +1,128 @@
+{
+  "type": "FeatureCollection",
+  "features": [
+    {
+      "type": "Feature",
+      "id": "osm/way/karaj-qazvin-freeway",
+      "properties": {
+        "name": "آزادراه کرج - قزوین",
+        "highway": "motorway",
+        "surface": "asphalt"
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [50.69, 35.918],
+          [50.745, 35.914],
+          [50.805, 35.911],
+          [50.865, 35.907],
+          [50.91, 35.903]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "osm/way/kordan-river",
+      "properties": {
+        "name": "رودخانه کردان",
+        "waterway": "river"
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [50.858, 35.995],
+          [50.832, 35.948],
+          [50.82, 35.925],
+          [50.805, 35.89],
+          [50.782, 35.845],
+          [50.76, 35.805]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "osm/way/kordan-blvd",
+      "properties": {
+        "name": "بلوار شهدای کردان",
+        "highway": "secondary",
+        "surface": "asphalt"
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [50.823, 35.911],
+          [50.821, 35.938],
+          [50.828, 35.962]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "osm/way/soheilieh-rd",
+      "properties": {
+        "name": "جاده سهیلیه - لشگرآباد",
+        "highway": "secondary",
+        "surface": "asphalt"
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [50.805, 35.911],
+          [50.816, 35.875],
+          [50.822, 35.848]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "osm/way/chaharbagh-rd",
+      "properties": {
+        "name": "بلوار اصلی چهارباغ",
+        "highway": "secondary",
+        "surface": "asphalt"
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [50.855, 35.908],
+          [50.851, 35.862],
+          [50.848, 35.835]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "osm/way/sorkhab-track",
+      "properties": {
+        "name": "فرعی باغی سرخاب تهراندشت",
+        "highway": "track",
+        "surface": "unpaved"
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [50.722, 35.899],
+          [50.731, 35.896],
+          [50.74, 35.892]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "osm/way/ramjin-track",
+      "properties": {
+        "name": "جاده فرعی رامجین",
+        "highway": "track",
+        "surface": "gravel"
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [50.761, 35.841],
+          [50.768, 35.836],
+          [50.775, 35.832]
+        ]
+      }
+    }
+  ]
+}

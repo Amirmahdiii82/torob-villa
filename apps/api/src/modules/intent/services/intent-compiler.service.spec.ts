@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest';
 
-import { IntentCompilerService } from '#modules/intent/services/intent-compiler.service.js';
+import {
+  InMemoryIntentCache,
+  IntentCompilerService,
+} from '#modules/intent/services/intent-compiler.service.js';
 
 describe('IntentCompilerService', () => {
   it('falls back cleanly to deterministic Persian parser when LLM call times out or fails', async () => {
@@ -21,5 +24,17 @@ describe('IntentCompilerService', () => {
     expect(compiled.maxBudgetToman).toBe(17_000_000);
     expect(compiled.requireNoStairs).toBe(true);
     expect(compiled.compilerSource).toBe('deterministic_fallback');
+  });
+
+  it('caches equivalent Persian/Latin digit queries and accepts nullable LLM JSON fields', async () => {
+    const cache = new InMemoryIntentCache();
+    const service = new IntentCompilerService(undefined, cache);
+
+    const first = await service.compile('۶ نفر آخر هفته سهیلیه');
+    const second = await service.compile('6   نفر آخر هفته سهیلیه');
+
+    expect(first.compilerSource).toBe('deterministic_fallback');
+    expect(second.compilerSource).toBe('redis_cache');
+    expect(second.guests).toBe(6);
   });
 });

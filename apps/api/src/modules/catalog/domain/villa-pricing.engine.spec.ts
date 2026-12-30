@@ -64,5 +64,15 @@ describe('calculateRealOfferPrice', () => {
     expect(breakdown.extraGuestCostToman).toBe(0);
     expect(breakdown.guestCommissionToman).toBe(0);
     expect(breakdown.realTotalToman).toBe(17_010_000);
+
+    // Boundary: guests === baseCapacity still charges 0 extra, and 1-night stay skips multi-night discount.
+    const singleNightAtBase = calculateRealOfferPrice(honestJajiga, {
+      guests: 6,
+      nights: 1,
+      isWeekend: true,
+    });
+    expect(singleNightAtBase.extraGuestsCount).toBe(0);
+    expect(singleNightAtBase.extraGuestCostToman).toBe(0);
+    expect(singleNightAtBase.realTotalToman).toBe(9_450_000);
   });
 });

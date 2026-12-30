@@ -27,4 +27,11 @@ describe('HealthController', () => {
     expect(live.status).toBe('degraded');
     await expect(controller.readiness()).rejects.toThrow(/unavailable/i);
   });
+
+  it('reports snapshot-mode honestly when live PostgreSQL and Redis are not configured', async () => {
+    const controller = new HealthController();
+    const live = await controller.liveness();
+    expect(live.checks.database).toBe('snapshot-mode');
+    expect(live.checks.redis).toBe('in-memory-fallback');
+  });
 });

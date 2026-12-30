@@ -1,15 +1,20 @@
 import { Controller, Get, Inject, Optional, ServiceUnavailableException } from '@nestjs/common';
 
 export interface HealthProbeDeps {
-  checkDatabase: () => Promise<{ ok: boolean; postgisVersion?: string; error?: string }>;
-  checkRedis: () => Promise<{ ok: boolean; error?: string }>;
+  checkDatabase: () => Promise<{
+    ok: boolean;
+    mode?: 'up' | 'snapshot-mode';
+    postgisVersion?: string;
+    error?: string;
+  }>;
+  checkRedis: () => Promise<{ ok: boolean; mode?: 'up' | 'in-memory-fallback'; error?: string }>;
 }
 
 export const HEALTH_PROBE_DEPS = Symbol('HEALTH_PROBE_DEPS');
 
 const DEFAULT_DEPS: HealthProbeDeps = {
-  checkDatabase: async () => ({ ok: true, postgisVersion: 'snapshot-mode' }),
-  checkRedis: async () => ({ ok: true }),
+  checkDatabase: async () => ({ ok: true, mode: 'snapshot-mode', postgisVersion: 'snapshot-mode' }),
+  checkRedis: async () => ({ ok: true, mode: 'in-memory-fallback' }),
 };
 
 @Controller('health')
@@ -28,9 +33,9 @@ export class HealthController {
     return {
       status: healthy ? 'ok' : 'degraded',
       checks: {
-        database: db.ok ? 'up' : 'down',
+        database: db.ok ? (db.mode ?? 'up') : 'down',
         postgis: db.postgisVersion ?? 'unavailable',
-        redis: redis.ok ? 'up' : 'down',
+        redis: redis.ok ? (redis.mode ?? 'up') : 'down',
       },
     };
   }
@@ -44,9 +49,9 @@ export class HealthController {
     return {
       status: 'ok',
       checks: {
-        database: 'up',
+        database: db.mode ?? 'up',
         postgis: db.postgisVersion ?? 'snapshot-mode',
-        redis: redis.ok ? 'up' : 'optional-fallback',
+        redis: redis.ok ? (redis.mode ?? 'up') : 'in-memory-fallback',
       },
     };
   }

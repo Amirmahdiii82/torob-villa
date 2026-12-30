@@ -1,10 +1,24 @@
 import type {
   CanonicalVillaRecord,
   EvaluatedOffer,
+  PlatformId,
   RankedVilla,
   VillaSearchCriteria,
 } from '#modules/catalog/domain/catalog.types.js';
 import { calculateRealOfferPrice } from '#modules/catalog/domain/villa-pricing.engine.js';
+
+const PLATFORM_LABELS_FA: Record<PlatformId, string> = {
+  jajiga: 'جاجیگا',
+  otaghak: 'اتاقک',
+  jabama: 'جاباما',
+  shab: 'شب',
+};
+
+const FA_DIGITS = '۰۱۲۳۴۵۶۷۸۹';
+
+function toFaDigits(input: string | number): string {
+  return String(input).replace(/\d/g, (d) => FA_DIGITS[Number(d)] ?? d);
+}
 
 function isInsideBbox(lng: number, lat: number, bbox?: [number, number, number, number]): boolean {
   if (!bbox) return true;
@@ -35,14 +49,17 @@ function buildGroundedExplanation(
 ): string {
   const parts: string[] = [];
   if (winner.pricing.extraGuestsCount === 0) {
-    parts.push(`ظرفیت پایه واقعی ${winner.baseCapacity} نفر بدون جریمه نفر اضافه`);
+    parts.push(`ظرفیت پایه واقعی ${toFaDigits(winner.baseCapacity)} نفر بدون جریمه نفر اضافه`);
   } else {
-    parts.push(`احتساب شفاف ${winner.pricing.extraGuestsCount} نفر اضافه در جمع کل واقعی`);
+    parts.push(
+      `احتساب شفاف ${toFaDigits(winner.pricing.extraGuestsCount)} نفر اضافه در جمع کل واقعی`,
+    );
   }
   if (savingToman >= 500_000) {
-    const million = (savingToman / 1_000_000).toFixed(2);
+    const million = toFaDigits((savingToman / 1_000_000).toFixed(2));
+    const platformFa = PLATFORM_LABELS_FA[winner.platform];
     parts.push(
-      `صرفه‌جویی ${million} میلیون تومانی در ${winner.platform} (کارمزد ${winner.guestFeePct}٪)`,
+      `صرفه‌جویی ${million} میلیون تومانی در ${platformFa} (کارمزد ${toFaDigits(winner.guestFeePct)}٪)`,
     );
   }
   if (villa.claims.pool_temp?.status === 'verified') {
@@ -61,19 +78,22 @@ export function rankCanonicalVillas(
   const filtered = villas.filter((v) => {
     if (criteria.subregion && v.subregion !== criteria.subregion) return false;
     if (!isInsideBbox(v.centroidLng, v.centroidLat, criteria.bbox)) return false;
-    return v.offers.length > 0;
+    return v.offers.some((o) => criteria.guests <= o.maxCapacity);
   });
 
   const evaluated: RankedVilla[] = filtered.map((villa) => {
-    const allOffers: EvaluatedOffer[] = villa.offers.map((offer) => ({
-      ...offer,
-      pricing: calculateRealOfferPrice(offer, criteria),
-    }));
+    const allOffers: EvaluatedOffer[] = villa.offers
+      .filter((offer) => criteria.guests <= offer.maxCapacity)
+      .map((offer) => ({
+        ...offer,
+        isAvailableForQuery: !criteria.isWeekend || offer.weekendAvailable,
+        pricing: calculateRealOfferPrice(offer, criteria),
+      }));
 
     const available = allOffers
-      .filter((o) => !criteria.isWeekend || o.weekendAvailable)
+      .filter((o) => o.isAvailableForQuery)
       .sort((a, b) => a.pricing.realTotalToman - b.pricing.realTotalToman);
-    const unavailable = allOffers.filter((o) => criteria.isWeekend && !o.weekendAvailable);
+    const unavailable = allOffers.filter((o) => !o.isAvailableForQuery);
     const orderedOffers = [...available, ...unavailable];
 
     const winningOffer = available[0] ?? orderedOffers[0];

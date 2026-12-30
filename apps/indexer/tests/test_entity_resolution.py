@@ -48,6 +48,33 @@ def test_cannot_link_blocks_same_platform_and_twin_units() -> None:
     assert cannot_link(ram1, same_platform) is True
     assert cannot_link(ram1, matching) is False
 
+    coded_ram1 = _make_offer("jajiga:10", "jajiga", "ویلا کد ۱۰۴ رام ۱")
+    coded_ram2 = _make_offer("otaghak:11", "otaghak", "ویلا کد ۱۰۴ رام ۲")
+    hyphen_ram1 = _make_offer("shab:12", "shab", "کلبه رام-۱ کردان")
+    hyphen_ram2 = _make_offer("jabama:13", "jabama", "کلبه رام-۲ کردان")
+    type_a = _make_offer("jajiga:14", "jajiga", "ویلا مدرن تیپ A")
+    type_b = _make_offer("otaghak:15", "otaghak", "ویلا مدرن تیپ B")
+
+    assert cannot_link(coded_ram1, coded_ram2) is True
+    assert cannot_link(hyphen_ram1, hyphen_ram2) is True
+    assert cannot_link(type_a, type_b) is True
+
+
+def test_clustering_blocks_transitive_three_way_disjoint_merge() -> None:
+    # A overlaps B and B overlaps C, but A and C are ~1.9km apart (radius 800m -> A∩C is empty).
+    west = _make_offer("jajiga:100", "jajiga", "ویلا باغ غربی", lat=35.874, lng=50.800)
+    mid = _make_offer("otaghak:101", "otaghak", "ویلا باغ میانی", lat=35.874, lng=50.8105)
+    east = _make_offer("shab:102", "shab", "ویلا باغ شرقی", lat=35.874, lng=50.821)
+
+    vec = np.array([[1.0, 0.0, 0.0], [0.0, 1.0, 0.0]], dtype=np.float32)
+    embeddings = {"jajiga:100": vec, "otaghak:101": vec, "shab:102": vec}
+
+    clusters = cluster_canonical_villas([west, mid, east], embeddings=embeddings)
+
+    # All three must NEVER merge into a single cluster whose 3-way intersection is empty.
+    assert max(len(cl.offers) for cl in clusters) <= 2
+    assert len(clusters) >= 2
+
 
 def test_clustering_merges_spatially_and_visually_matched_villas_but_splits_disjoint_ones() -> None:
     a = _make_offer("jajiga:10", "jajiga", "ویلا آرکان سهیلیه", lat=35.874, lng=50.818)

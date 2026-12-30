@@ -22,9 +22,17 @@ export const SUBREGION_CAMERA: Record<string, { center: [number, number]; zoom: 
   رامجین: { center: [50.768, 35.836], zoom: 13.0 },
 };
 
+export const SUBREGION_LABELS: ReadonlyArray<{ name: string; lngLat: [number, number] }> = [
+  { name: 'کردان', lngLat: [50.826, 35.943] },
+  { name: 'سهیلیه', lngLat: [50.822, 35.878] },
+  { name: 'چهارباغ', lngLat: [50.857, 35.849] },
+  { name: 'تهراندشت', lngLat: [50.728, 35.902] },
+  { name: 'رامجین', lngLat: [50.765, 35.833] },
+];
+
 /**
  * Self-contained MapLibre GL v5 WebGL style backed by real OpenStreetMap GeoJSON ways
- * from PostGIS/Overpass so the map works at 60fps in Iran with zero external API keys
+ * from Overpass/PostGIS so the map runs at 60fps in Iran with zero external API keys
  * or third-party tile failures.
  */
 export function buildTorobVectorStyle(
@@ -38,7 +46,11 @@ export function buildTorobVectorStyle(
         motorwayCasing: '#334155',
         motorway: '#475569',
         secondary: '#263445',
-        unpaved: '#F43F5E',
+        local: '#1E293B',
+        unpaved: '#FF5762',
+        circleStroke: '#60A5FA',
+        footprintFill: '#60A5FA',
+        footprintStroke: '#FF5762',
       }
     : {
         background: '#F1F5F9',
@@ -46,7 +58,11 @@ export function buildTorobVectorStyle(
         motorwayCasing: '#94A3B8',
         motorway: '#FFFFFF',
         secondary: '#CBD5E1',
+        local: '#DCE3EC',
         unpaved: '#CD2A39',
+        circleStroke: '#3468CC',
+        footprintFill: '#3468CC',
+        footprintStroke: '#CD2A39',
       };
 
   return {
@@ -77,12 +93,49 @@ export function buildTorobVectorStyle(
         paint: { 'line-color': palette.river, 'line-width': 5, 'line-opacity': 0.85 },
       },
       {
+        id: 'osm-local-roads',
+        type: 'line',
+        source: 'osm-corridor',
+        filter: [
+          'all',
+          [
+            'in',
+            ['get', 'highway'],
+            [
+              'literal',
+              [
+                'tertiary',
+                'tertiary_link',
+                'unclassified',
+                'residential',
+                'service',
+                'primary_link',
+                'secondary_link',
+              ],
+            ],
+          ],
+          [
+            '!',
+            [
+              'in',
+              ['get', 'surface'],
+              [
+                'literal',
+                ['unpaved', 'gravel', 'fine_gravel', 'dirt', 'ground', 'earth', 'sand', 'mud'],
+              ],
+            ],
+          ],
+        ],
+        layout: { 'line-cap': 'round', 'line-join': 'round' },
+        paint: { 'line-color': palette.local, 'line-width': 1.3 },
+      },
+      {
         id: 'osm-secondary-roads',
         type: 'line',
         source: 'osm-corridor',
         filter: ['in', ['get', 'highway'], ['literal', ['primary', 'secondary', 'trunk']]],
         layout: { 'line-cap': 'round', 'line-join': 'round' },
-        paint: { 'line-color': palette.secondary, 'line-width': 2.2 },
+        paint: { 'line-color': palette.secondary, 'line-width': 2.4 },
       },
       {
         id: 'osm-motorway-casing',
@@ -106,14 +159,21 @@ export function buildTorobVectorStyle(
         source: 'osm-corridor',
         filter: [
           'any',
-          ['==', ['get', 'highway'], 'track'],
-          ['in', ['get', 'surface'], ['literal', ['unpaved', 'gravel', 'dirt', 'ground']]],
+          ['in', ['get', 'highway'], ['literal', ['track', 'path']]],
+          [
+            'in',
+            ['get', 'surface'],
+            [
+              'literal',
+              ['unpaved', 'gravel', 'fine_gravel', 'dirt', 'ground', 'earth', 'sand', 'mud'],
+            ],
+          ],
         ],
         paint: {
           'line-color': palette.unpaved,
-          'line-width': 1.6,
+          'line-width': 1.5,
           'line-dasharray': [2, 2],
-          'line-opacity': 0.6,
+          'line-opacity': 0.55,
         },
       },
       {
@@ -122,10 +182,10 @@ export function buildTorobVectorStyle(
         source: 'villa-intersection',
         filter: ['==', ['get', 'layerRole'], 'obfuscation_circle'],
         paint: {
-          'line-color': '#3468CC',
+          'line-color': palette.circleStroke,
           'line-width': 1.5,
           'line-dasharray': [4, 3],
-          'line-opacity': 0.75,
+          'line-opacity': 0.78,
         },
       },
       {
@@ -134,7 +194,7 @@ export function buildTorobVectorStyle(
         source: 'villa-intersection',
         filter: ['==', ['get', 'layerRole'], 'intersection_footprint'],
         paint: {
-          'fill-color': '#3468CC',
+          'fill-color': palette.footprintFill,
           'fill-opacity': 0.28,
         },
       },
@@ -144,7 +204,7 @@ export function buildTorobVectorStyle(
         source: 'villa-intersection',
         filter: ['==', ['get', 'layerRole'], 'intersection_footprint'],
         paint: {
-          'line-color': '#CD2A39',
+          'line-color': palette.footprintStroke,
           'line-width': 2.5,
         },
       },

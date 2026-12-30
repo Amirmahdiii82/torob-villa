@@ -13,17 +13,19 @@ from torob_indexer.spatial_geometry import (
     compute_multi_platform_footprint,
 )
 
-# Extracts unit/phase discriminators like "رام 1", "واحد 2", "دورهمی 3", "تیپ ب".
+# Extracts unit/phase discriminators like "رام 1", "رام-2", "واحد 2", "تیپ A", "تیپ ب".
 _UNIT_TOKEN_RE = re.compile(
-    r"(?:واحد|تیپ|فاز|رام|دورهمی|کد|پلاک|بلوک)\s*([0-9]+|[ابپتجد])"
+    r"(واحد|تیپ|فاز|رام|دورهمی|کد|پلاک|بلوک)[\s\-\u200c]*([0-9]+|[A-Za-z]|[ابپتثجچحخدذرزژسشصضطظعغفقکگلمنوهی])(?=\s|$|-)"
 )
 _FLOOR_TOKENS = ("همکف", "طبقه اول", "طبقه دوم", "طبقه سوم")
 
 
-def _extract_unit_marker(title: str) -> str | None:
+def _extract_unit_markers(title: str) -> dict[str, str]:
     norm = normalize_persian_text(title)
-    match = _UNIT_TOKEN_RE.search(norm)
-    return match.group(1) if match else None
+    markers: dict[str, str] = {}
+    for kind, code in _UNIT_TOKEN_RE.findall(norm):
+        markers[kind] = code.lower()
+    return markers
 
 
 def _extract_floor_marker(title: str) -> str | None:
@@ -38,9 +40,11 @@ def cannot_link(a: NormalizedOffer, b: NormalizedOffer) -> bool:
     if a.platform == b.platform:
         return True
 
-    unit_a, unit_b = _extract_unit_marker(a.title), _extract_unit_marker(b.title)
-    if unit_a and unit_b and unit_a != unit_b:
-        return True
+    markers_a = _extract_unit_markers(a.title)
+    markers_b = _extract_unit_markers(b.title)
+    for kind in markers_a.keys() & markers_b.keys():
+        if markers_a[kind] != markers_b[kind]:
+            return True
 
     floor_a, floor_b = _extract_floor_marker(a.title), _extract_floor_marker(b.title)
     if floor_a and floor_b and floor_a != floor_b:
@@ -81,11 +85,12 @@ def gallery_mutual_similarity(emb_a: np.ndarray, emb_b: np.ndarray) -> tuple[flo
 
 
 class _ConstrainedUnionFind:
-    """Disjoint-set structure that forbids merging clusters containing the same platform."""
+    """Disjoint-set that forbids same-platform merges and empty multi-circle intersections."""
 
-    def __init__(self, offers: list[NormalizedOffer]) -> None:
+    def __init__(self, offers: list[NormalizedOffer], buffers: list[object]) -> None:
         self.parent = list(range(len(offers)))
         self.platforms: list[set[str]] = [{o.platform} for o in offers]
+        self.footprints: list[object] = list(buffers)
 
     def find(self, idx: int) -> int:
         while self.parent[idx] != idx:
@@ -99,8 +104,12 @@ class _ConstrainedUnionFind:
             return False
         if self.platforms[ri] & self.platforms[rj]:
             return False
+        merged_footprint = self.footprints[ri].intersection(self.footprints[rj])  # type: ignore[attr-defined]
+        if merged_footprint.is_empty or merged_footprint.area <= 1.0:
+            return False
         self.parent[rj] = ri
         self.platforms[ri] |= self.platforms[rj]
+        self.footprints[ri] = merged_footprint
         return True
 
 
@@ -115,7 +124,7 @@ def cluster_canonical_villas(
     circles = [
         ObfuscatedCircle(o.platform, o.lng, o.lat, o.obfuscation_radius_m) for o in offers
     ]
-    buffers = [buffer_circle_utm(c, quad_segs=16) for c in circles]
+    buffers = [buffer_circle_utm(c, quad_segs=32) for c in circles]
     spatial_tree = STRtree(buffers)
 
     candidate_edges: list[tuple[float, int, int]] = []
@@ -142,7 +151,7 @@ def cluster_canonical_villas(
             if mean_sim >= similarity_threshold and strong_count >= 2:
                 candidate_edges.append((mean_sim, i, j_int))
 
-    uf = _ConstrainedUnionFind(offers)
+    uf = _ConstrainedUnionFind(offers, buffers)
     cluster_sims: dict[int, list[float]] = {}
     for sim, i, j in sorted(candidate_edges, reverse=True):
         if uf.try_union(i, j):
@@ -158,9 +167,6 @@ def cluster_canonical_villas(
         member_offers = [offers[k] for k in member_indices]
         member_circles = [circles[k] for k in member_indices]
         footprint = compute_multi_platform_footprint(member_circles)
-        if footprint.is_disjoint:
-            # Rare transitive chain where pairwise circles overlapped but 3-way intersection emptied.
-            footprint = compute_multi_platform_footprint([member_circles[0]])
 
         sims = cluster_sims.get(root, [1.0])
         clusters.append(

@@ -1,9 +1,17 @@
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { Injectable } from '@nestjs/common';
 
 import { loadAppConfig } from '#config/env.config.js';
 import type { CanonicalVillaRecord } from '#modules/catalog/domain/catalog.types.js';
+
+function resolveDataFile(configuredPath: string): string {
+  const fromCwd = path.resolve(process.cwd(), configuredPath);
+  if (existsSync(fromCwd)) return fromCwd;
+  // Fallback when launched from monorepo root (e.g. `node apps/api/dist/main.js`).
+  const apiRoot = path.resolve(import.meta.dirname, '../../../..');
+  return path.resolve(apiRoot, configuredPath);
+}
 
 export interface PipelineMetrics {
   rawListingsCrawled: number;
@@ -32,8 +40,8 @@ export class CatalogStoreService {
 
   constructor() {
     const config = loadAppConfig();
-    const snapshotAbs = path.resolve(process.cwd(), config.SNAPSHOT_PATH);
-    const osmAbs = path.resolve(process.cwd(), config.OSM_CORRIDOR_PATH);
+    const snapshotAbs = resolveDataFile(config.SNAPSHOT_PATH);
+    const osmAbs = resolveDataFile(config.OSM_CORRIDOR_PATH);
 
     this.snapshot = JSON.parse(readFileSync(snapshotAbs, 'utf-8')) as SnapshotPayload;
     this.osmCorridor = JSON.parse(readFileSync(osmAbs, 'utf-8')) as Record<string, unknown>;

@@ -30,7 +30,7 @@ export default function HomePage() {
   const [viewMode, setViewMode] = useState<'split' | 'map'>('split');
   const [params, setParams] = useState<VillaSearchParams>(DEFAULT_PARAMS);
   const [queryText, setQueryText] = useState(
-    '۶ نفریم پنجشنبه و جمعه کردان، استخر آبگرم واقعی، مسیر آسفالت بدون خاکی و زیر ۱۹ میلیون',
+    '۶ نفریم پنجشنبه و جمعه، استخر آبگرم واقعی، مسیر آسفالت بدون خاکی و زیر ۱۹ میلیون',
   );
   const [activePreset, setActivePreset] = useState<'party' | 'workation' | 'elderly' | null>(
     'party',
@@ -42,12 +42,15 @@ export default function HomePage() {
   const [dossierVilla, setDossierVilla] = useState<RankedVilla | null>(null);
   const [inspectorOpen, setInspectorOpen] = useState(false);
   const [tookMs, setTookMs] = useState<number>(0);
-  const [loadedKey, setLoadedKey] = useState<string>('');
+  const [lastFetch, setLastFetch] = useState<{ key: string; error: string | null }>({
+    key: '',
+    error: null,
+  });
   const [isCompiling, setIsCompiling] = useState(false);
-  const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   const requestKey = JSON.stringify(params);
-  const isLoading = loadedKey !== requestKey && !errorMsg;
+  const isLoading = lastFetch.key !== requestKey;
+  const errorMsg = lastFetch.error;
 
   useEffect(() => {
     document.documentElement.classList.toggle('torob-night', isNight);
@@ -68,8 +71,7 @@ export default function HomePage() {
         setVillas(data.villas);
         setSummary(data.pipelineSummary);
         setTookMs(elapsed);
-        setErrorMsg(null);
-        setLoadedKey(requestKey);
+        setLastFetch({ key: requestKey, error: null });
         if (data.villas.length > 0) {
           setSelectedVillaId((prev) =>
             prev && data.villas.some((v) => v.publicId === prev) ? prev : data.villas[0].publicId,
@@ -78,9 +80,10 @@ export default function HomePage() {
       })
       .catch(() => {
         if (!cancelled) {
-          setErrorMsg(
-            'اتصال به سرویس API برقرار نشد. مطمئن شوید سرور NestJS روی پورت ۳۰۰۱ فعال است.',
-          );
+          setLastFetch({
+            key: requestKey,
+            error: 'اتصال به سرویس API برقرار نشد. مطمئن شوید سرور NestJS روی پورت ۳۰۰۱ فعال است.',
+          });
         }
       });
 
@@ -108,11 +111,17 @@ export default function HomePage() {
         isWeekend: compiled.isWeekend,
         maxBudgetToman: compiled.maxBudgetToman,
         subregion: compiled.subregion,
+        bbox: compiled.subregion && compiled.subregion !== prev.subregion ? undefined : prev.bbox,
         requireVerifiedWarmPool: compiled.requireVerifiedWarmPool,
         requireAsphaltRoad: compiled.requireAsphaltRoad,
         requireSignal4g: compiled.requireSignal4g,
         requireNoStairs: compiled.requireNoStairs,
       }));
+    } catch {
+      setLastFetch({
+        key: requestKey,
+        error: 'تحلیل نیت فارسی با خطای شبکه مواجه شد؛ لطفاً اتصال API را بررسی کنید.',
+      });
     } finally {
       setIsCompiling(false);
     }
@@ -122,17 +131,18 @@ export default function HomePage() {
     setActivePreset(preset);
     if (preset === 'party') {
       setQueryText(
-        '۶ نفریم پنجشنبه و جمعه کردان، استخر آبگرم واقعی، مسیر آسفالت بدون خاکی و زیر ۱۹ میلیون',
+        '۶ نفریم پنجشنبه و جمعه، استخر آبگرم واقعی، مسیر آسفالت بدون خاکی و زیر ۱۹ میلیون',
       );
       setParams(DEFAULT_PARAMS);
     } else if (preset === 'workation') {
-      setQueryText('۳ نفر وسط هفته چهارباغ برای دورکاری، اینترنت ۴G پایدار و برق بدون قطعی');
+      setQueryText('۳ نفر وسط هفته برای دورکاری، اینترنت ۴G پایدار و برق بدون قطعی');
       setParams({
         guests: 3,
         nights: 2,
         isWeekend: false,
         maxBudgetToman: 14_000_000,
         subregion: undefined,
+        bbox: undefined,
         sortMode: 'smart',
         requireVerifiedWarmPool: true,
         requireAsphaltRoad: true,
@@ -147,6 +157,7 @@ export default function HomePage() {
         isWeekend: true,
         maxBudgetToman: 18_000_000,
         subregion: undefined,
+        bbox: undefined,
         sortMode: 'smart',
         requireVerifiedWarmPool: true,
         requireAsphaltRoad: true,
@@ -214,6 +225,20 @@ export default function HomePage() {
               {isLoading && villas.length === 0 ? (
                 <div className="py-12 text-center text-sm text-[var(--t-text-sec)]">
                   در حال محاسبه قیمت کل واقعی و بارگذاری هندسه مکانی...
+                </div>
+              ) : !isLoading && !errorMsg && villas.length === 0 ? (
+                <div className="my-6 p-6 rounded-xl bg-[var(--t-bg-bright)] border border-[var(--t-border-divider)] text-center space-y-3">
+                  <p className="text-sm font-semibold text-[var(--t-text-main)] m-0">
+                    ویلایی با این ترکیب ظرفیت، محدوده یا کادر نقشه پیدا نشد.
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => applyPreset('party')}
+                    style={{ background: 'var(--t-action-red-bg-gradient)' }}
+                    className="cursor-pointer px-4 py-2 rounded-lg text-white text-xs font-semibold"
+                  >
+                    بازنشانی فیلترها و نمایش همه محور کردان
+                  </button>
                 </div>
               ) : (
                 <div>

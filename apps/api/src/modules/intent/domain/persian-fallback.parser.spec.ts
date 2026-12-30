@@ -30,4 +30,12 @@ describe('parsePersianIntentFallback', () => {
     expect(elderly.requireNoStairs).toBe(true);
     expect(elderly.subregion).toBe('کردان');
   });
+
+  it('distinguishes raw Toman budgets from million shorthand and ignores meters', () => {
+    const rawToman = parsePersianIntentFallback('۶ نفر زیر ۱۸۰۰۰۰۰۰ تومان در سهیلیه');
+    expect(rawToman.maxBudgetToman).toBe(18_000_000);
+
+    const metersQuery = parsePersianIntentFallback('ویلا تا ۵ متر فاصله از رودخانه کردان');
+    expect(metersQuery.maxBudgetToman).toBeUndefined();
+  });
 });

@@ -3,7 +3,7 @@
 import { Search, SlidersHorizontal } from 'lucide-react';
 import type { FormEvent } from 'react';
 
-import { toFaDigits } from '@/lib/format-fa';
+import { formatShortMillion, toFaDigits } from '@/lib/format-fa';
 import type { SortMode, VillaSearchParams } from '@/lib/types';
 
 interface IntentSearchRibbonProps {
@@ -54,7 +54,9 @@ export function IntentSearchRibbon({
             <select
               id="subregionSelect"
               value={params.subregion ?? ''}
-              onChange={(e) => onUpdateParams({ subregion: e.target.value || undefined })}
+              onChange={(e) =>
+                onUpdateParams({ subregion: e.target.value || undefined, bbox: undefined })
+              }
               className="cursor-pointer bg-transparent text-sm font-semibold text-[var(--t-text-main)]"
             >
               <option value="">همه محور کردان</option>
@@ -68,20 +70,30 @@ export function IntentSearchRibbon({
 
           <div className="md:col-span-3 px-3.5 py-2 border-b md:border-b-0 md:border-e border-[var(--t-border-divider)] flex items-center justify-between gap-2">
             <div className="min-w-0">
-              <span className="block text-[11px] text-[var(--t-text-sec)]">
-                تقویم اقامت ({toFaDigits(params.nights)} شب)
-              </span>
+              <span className="block text-[11px] text-[var(--t-text-sec)]">تقویم و مدت اقامت</span>
               <span className="block text-sm font-semibold text-[var(--t-text-main)] truncate">
-                {params.isWeekend ? 'پنجشنبه و جمعه (آخر هفته)' : 'دوشنبه و سه‌شنبه (وسط هفته)'}
+                {params.isWeekend ? 'آخر هفته' : 'وسط هفته'} ({toFaDigits(params.nights)} شب)
               </span>
             </div>
-            <button
-              type="button"
-              onClick={() => onUpdateParams({ isWeekend: !params.isWeekend })}
-              className="cursor-pointer text-xs px-2.5 py-1 rounded-md bg-[var(--t-commerce-perk-bg)] text-[var(--t-text-main)] font-medium shrink-0"
-            >
-              تغییر روز
-            </button>
+            <div className="flex items-center gap-1.5 shrink-0">
+              <select
+                aria-label="تعداد شب اقامت"
+                value={params.nights}
+                onChange={(e) => onUpdateParams({ nights: Number(e.target.value) })}
+                className="cursor-pointer text-xs px-1.5 py-1 rounded-md border border-[var(--t-border-default)] bg-[var(--t-bg-fog)] text-[var(--t-text-main)] tabular-fa"
+              >
+                <option value={1}>۱ شب</option>
+                <option value={2}>۲ شب</option>
+                <option value={3}>۳ شب</option>
+              </select>
+              <button
+                type="button"
+                onClick={() => onUpdateParams({ isWeekend: !params.isWeekend })}
+                className="cursor-pointer text-xs px-2 py-1 rounded-md bg-[var(--t-commerce-perk-bg)] text-[var(--t-text-main)] font-medium"
+              >
+                {params.isWeekend ? 'وسط هفته' : 'آخر هفته'}
+              </button>
+            </div>
           </div>
 
           <div className="md:col-span-2 px-3.5 py-2 border-b md:border-b-0 md:border-e border-[var(--t-border-divider)] flex items-center justify-between gap-2 tabular-fa">
@@ -165,6 +177,17 @@ export function IntentSearchRibbon({
                 </button>
               );
             })}
+
+            {params.maxBudgetToman && (
+              <button
+                type="button"
+                onClick={() => onUpdateParams({ maxBudgetToman: undefined })}
+                className="cursor-pointer h-8 px-3 rounded-full border bg-[var(--t-action-blue-soft-bg)] text-[var(--t-text-link)] border-[var(--t-border-selected)] text-xs font-semibold flex items-center gap-1.5 tabular-fa"
+              >
+                <span>بودجه تا {formatShortMillion(params.maxBudgetToman)}</span>
+                <span aria-hidden="true">×</span>
+              </button>
+            )}
 
             <span className="hidden sm:inline text-[var(--t-border-default)] px-1">|</span>
             <span className="text-xs text-[var(--t-text-sec)]">سناریوی آماده:</span>

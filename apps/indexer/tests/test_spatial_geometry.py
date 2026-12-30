@@ -67,3 +67,26 @@ def test_road_access_audit_detects_unpaved_track_intersection() -> None:
     assert audit.intersects_unpaved_way is True
     assert audit.distance_to_freeway_m > 1000
     assert audit.distance_to_freeway_m < 3500
+
+
+def test_road_access_audit_ignores_distant_peripheral_track_when_centroid_is_on_paved_road() -> None:
+    circles = [
+        ObfuscatedCircle(platform="jajiga", lng=50.8202, lat=35.9380, radius_m=800),
+    ]
+    footprint = compute_multi_platform_footprint(circles)
+    osm_ways = [
+        {
+            "type": "Feature",
+            "properties": {"highway": "residential", "surface": "asphalt", "name": "خیابان ولیعصر"},
+            "geometry": {"type": "LineString", "coordinates": [[50.818, 35.938], [50.822, 35.938]]},
+        },
+        {
+            "type": "Feature",
+            "properties": {"highway": "track", "surface": "unpaved", "name": "کوچه باغ فرعی"},
+            "geometry": {"type": "LineString", "coordinates": [[50.814, 35.943], [50.816, 35.944]]},
+        },
+    ]
+
+    audit = audit_road_access(footprint, osm_ways)
+
+    assert audit.intersects_unpaved_way is False
