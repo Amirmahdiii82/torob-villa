@@ -1,0 +1,11 @@
+{
+  "plugins": ["typescript", "react", "import"],
+  "ignorePatterns": ["next-env.d.ts"],
+  "env": {
+    "browser": true,
+    "node": true
+  },
+  "rules": {
+    "no-console": "error"
+  }
+}

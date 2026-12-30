@@ -1,0 +1,49 @@
+@import 'tailwindcss';
+@import 'maplibre-gl/dist/maplibre-gl.css';
+@import '../styles/torob-tokens.css';
+
+html {
+  direction: rtl;
+  background-color: var(--t-bg-sunken);
+  color: var(--t-text-main);
+}
+
+body {
+  margin: 0;
+  background-color: var(--t-bg-sunken);
+  color: var(--t-text-main);
+  font-family: IRANYekanX, Vazirmatn, system-ui, -apple-system, 'Segoe UI', Tahoma, sans-serif;
+  line-height: 1.68;
+  letter-spacing: 0;
+}
+
+h1,
+h2,
+h3,
+h4 {
+  line-height: 1.38;
+  letter-spacing: 0;
+}
+
+.tabular-fa {
+  font-variant-numeric: tabular-nums;
+}
+
+button:focus-visible,
+input:focus-visible,
+select:focus-visible,
+a:focus-visible {
+  outline: 2px solid var(--t-border-selected);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0s !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0s !important;
+    scroll-behavior: auto !important;
+  }
+}
