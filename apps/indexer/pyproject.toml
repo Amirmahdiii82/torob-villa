@@ -1,0 +1,32 @@
+[project]
+name = "torob-indexer"
+version = "0.1.0"
+description = "Offline multi-platform crawler, UTM 39N spatial geometry engine, DINOv2 ER, and Bayesian review truth pipeline for TorobVilla"
+requires-python = ">=3.12"
+dependencies = [
+  "httpx>=0.28.1",
+  "imagehash>=4.3.2",
+  "numpy>=2.2.0",
+  "pillow>=11.1.0",
+  "pydantic>=2.10.0",
+  "pyproj>=3.7.0",
+  "shapely>=2.0.7",
+]
+
+[dependency-groups]
+dev = ["pytest>=8.3.4", "ruff>=0.9.0"]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/torob_indexer"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"

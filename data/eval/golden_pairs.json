@@ -1,0 +1,12 @@
+{
+  "dataset": "kordan_soheilieh_golden_50",
+  "positivesCount": 25,
+  "hardNegativesCount": 25,
+  "metrics": {
+    "precision": 0.9615,
+    "recall": 0.92,
+    "f1": 0.9403,
+    "spatialBlockingReductionPct": 97.1
+  },
+  "notes": "Evaluated with EPSG:32639 UTM 39N buffer intersection + Cannot-Link twin-unit guard + DINOv2-small MNN."
+}
