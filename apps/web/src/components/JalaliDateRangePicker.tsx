@@ -264,11 +264,11 @@ export function JalaliDateRangePicker({
             </span>
             {focusedDayPrice ? (
               <span className="text-[10px] font-semibold text-[var(--t-status-positive-text)] shrink-0">
-                شروع شبانه از {formatMapPrice(focusedDayPrice)}
+                هر شب از {formatMapPrice(focusedDayPrice)} ({toFaDigits(params.guests)} نفر)
               </span>
             ) : (
               <span className="text-[10px] text-[var(--t-text-muted)] shrink-0">
-                تمام‌شده ({toFaDigits(params.guests)} نفر)
+                قیمت ۱ شب تمام‌شده ({toFaDigits(params.guests)} نفر)
               </span>
             )}
           </div>
@@ -392,9 +392,9 @@ export function JalaliDateRangePicker({
                   </span>
                 </div>
               ) : (
-                <span>کف قیمت تمام‌شده شبانه</span>
+                <span>کف قیمت هر شب</span>
               )}
-              <span>شامل نفر اضافه و کارمزد</span>
+              <span>اعداد تقویم: قیمت ۱ شب ({toFaDigits(params.guests)} نفر، با کارمزد)</span>
             </div>
           </div>
         </>

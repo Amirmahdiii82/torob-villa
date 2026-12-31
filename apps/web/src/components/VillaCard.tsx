@@ -310,8 +310,9 @@ export function VillaCard({
       <div className="sm:w-[204px] shrink-0 sm:border-s border-[var(--t-border-divider)] sm:ps-4 flex flex-row sm:flex-col items-end justify-between gap-2.5 tabular-fa">
         <div className="text-start sm:text-end space-y-1 w-full">
           <div className="text-[11px] text-[var(--t-text-sec)]">
+            جمع کل{' '}
             {winner.pricing.jalaliRangeLabel
-              ? `${winner.pricing.jalaliRangeLabel} · ${toFaDigits(guests)} نفر`
+              ? `${winner.pricing.jalaliRangeLabel} (${toFaDigits(nights)} شب) · ${toFaDigits(guests)} نفر`
               : `${toFaDigits(nights)} شب · ${toFaDigits(guests)} نفر`}
           </div>
 
@@ -344,7 +345,8 @@ export function VillaCard({
           </div>
 
           <div className="text-[11px] font-semibold text-[var(--t-status-positive-text)]">
-            نفری {formatMapPrice(winner.pricing.perPersonToman)}
+            شبی {formatMapPrice(Math.round(winner.pricing.realTotalToman / Math.max(1, nights)))} ·
+            سهم هر نفر {formatMapPrice(winner.pricing.perPersonToman)}
           </div>
 
           <div className="text-[11px] text-[var(--t-text-sec)]">

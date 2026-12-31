@@ -34,22 +34,22 @@ interface HomeHeroViewProps {
 const QUICK_PROMPTS: ReadonlyArray<{ title: string; query: string }> = [
   {
     title: 'دورهمی ۶ نفره با استخر آبگرم',
-    query: '۶ نفریم پنجشنبه و جمعه سهیلیه، استخر آبگرم واقعی و بیلیارد، زیر ۲۲ میلیون',
+    query: '۶ نفریم پنجشنبه و جمعه سهیلیه، استخر آبگرم واقعی و بیلیارد، زیر ۳۰ میلیون',
   },
   {
     title: 'خانوادگی ۴ بزرگسال + ۲ کودک',
     query: '۴ بزرگسال و ۲ کودک زیر ۵ سال چهارشنبه تا شنبه کردان رزرو فوری',
   },
   {
-    title: 'کلبه سوئیسی دنج با جکوزی',
-    query: 'کلبه سوئیسی دنج برای ۴ نفر با جکوزی و آتشدان در کردان',
+    title: 'ویلا و کلبه استخردار کردان',
+    query: 'کلبه استخردار برای ۴ نفر با بیلیارد در کردان',
   },
   {
     title: 'ویلای اقتصادی وسط هفته',
-    query: '۴ نفر وسط هفته کردان با استخر آبگرم زیر ۱۲ میلیون',
+    query: '۴ نفر وسط هفته چهارباغ با استخر آبگرم زیر ۱۲ میلیون',
   },
   {
-    title: 'باغ‌ویلای ۳ خوابه تهراندشت',
+    title: 'عمارت ۳ خوابه تهراندشت',
     query: '۶ نفر خانوادگی باغ‌ویلای ۳ خوابه در تهراندشت با استخر آبگرم',
   },
 ];
@@ -156,8 +156,8 @@ export function HomeHeroView({
               مناطق کردان
             </h2>
             <p className="text-xs text-[var(--t-text-sec)] m-0 mt-0.5 tabular-fa">
-              شروع قیمت {jalaliRangeLabel ? `${jalaliRangeLabel} · ` : ''}
-              {toFaDigits(nights)} شب {DAY_TYPE_LABEL[dayType]} ({toFaDigits(guests)} نفر)
+              جمع کل اقامت {jalaliRangeLabel ? `${jalaliRangeLabel} · ` : ''}
+              {toFaDigits(nights)} شب {DAY_TYPE_LABEL[dayType]} ({toFaDigits(guests)} نفر، با کارمزد)
             </p>
           </div>
           <button
@@ -208,7 +208,7 @@ export function HomeHeroView({
                   </p>
                   {stat && (
                     <div className="pt-1.5 border-t border-[var(--t-border-divider)] text-[11px] font-bold text-[var(--t-text-main)] tabular-fa">
-                      شروع {toFaDigits(nights)} شب از {formatMillionLabel(stat.minTotalToman)}
+                      جمع {toFaDigits(nights)} شب از {formatMillionLabel(stat.minTotalToman)}
                     </div>
                   )}
                 </div>

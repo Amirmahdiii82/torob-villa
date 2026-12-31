@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import hashlib
 import itertools
 import json
 from datetime import UTC, date, datetime, timedelta
@@ -25,8 +24,6 @@ from torob_indexer.spatial_geometry import (
     audit_road_access,
     compute_multi_platform_footprint,
 )
-
-MIN_NIGHTLY_TOMAN = 3_000_000
 
 
 def _deterministic_gallery_embedding(cluster_idx: int, offer_offset: int) -> np.ndarray:
@@ -184,34 +181,16 @@ def _build_claims_out(
     return dict(item.get("claims") or {})
 
 
-def _round_50k(amount: float) -> int:
-    return max(500_000, int(round(amount / 50_000.0) * 50_000))
-
-
 def _build_rolling_daily_calendar(
     villa_id: str,
     offer: NormalizedOffer,
     start_date: date,
     days: int = 35,
-    min_nightly_toman: int = MIN_NIGHTLY_TOMAN,
 ) -> dict[str, dict[str, Any]]:
-    """Generates a realistic 35-day Iranian date-indexed calendar (Thu/Fri weekend,
-    Friday slight dip vs Thursday, mid-month peak holiday bridge, and last-minute
-    unsold discounts on upcoming weekends)."""
-    seed_bytes = hashlib.sha256(
-        f"{villa_id}:{offer.platformOfferId if hasattr(offer, 'platformOfferId') else offer.platform_offer_id}".encode()
-    ).digest()
-    villa_hash = int.from_bytes(hashlib.sha256(villa_id.encode()).digest()[:4], "big")
-    offer_hash = int.from_bytes(seed_bytes[:4], "big")
-
-    effective_floor = min_nightly_toman
-    if min_nightly_toman > 0:
-        net_factor = (1.0 - offer.platform_promo_discount_pct / 100.0) * (
-            1.0 + offer.guest_fee_pct / 100.0
-        )
-        if 0.0 < net_factor < 1.0:
-            effective_floor = _round_50k((min_nightly_toman / net_factor) + 25_000)
-
+    """Generates a deterministic 35-day Iranian date-indexed calendar strictly from
+    the verified source platform rates (weekday, Thu/Fri weekend, and peak holiday
+    bridge) without synthetic drift or fabricated last-minute discounts."""
+    del villa_id
     calendar: dict[str, dict[str, Any]] = {}
     # Mark the 3rd Thu/Fri in the rolling window (days 14..20) as a holiday peak bridge.
     first_thu_offset = (3 - start_date.weekday()) % 7
@@ -222,68 +201,29 @@ def _build_rolling_daily_calendar(
         d = start_date + timedelta(days=offset)
         wd = d.weekday()  # Mon=0 .. Thu=3, Fri=4, Sat=5, Sun=6
         iso = d.isoformat()
-        week_idx = offset // 7
 
         if offset in peak_offsets:
             day_kind = "peak"
-            base_rate = offer.peak_night_toman or round(offer.weekend_night_toman * 1.35)
+            price_toman = offer.peak_night_toman or round(offer.weekend_night_toman * 1.25)
             min_stay = max(2, offer.min_stay_weekend)
-        elif wd == 3:  # Thursday night (peak of standard Iranian weekend)
+            available = offer.weekend_available
+        elif wd in (3, 4):  # Thursday & Friday nights (Iranian weekend)
             day_kind = "weekend"
-            base_rate = offer.weekend_night_toman
+            price_toman = offer.weekend_night_toman
             min_stay = offer.min_stay_weekend
-        elif wd == 4:  # Friday night (typically ~6% lower than Thursday in Kordan)
-            day_kind = "weekend"
-            base_rate = _round_50k(offer.weekend_night_toman * 0.94)
-            min_stay = offer.min_stay_weekend
-        elif wd == 2:  # Wednesday night (pre-weekend slight uplift)
-            day_kind = "weekday"
-            base_rate = _round_50k(offer.advertised_base_night_toman * 1.08)
-            min_stay = offer.min_stay_weekday
+            available = offer.weekend_available
         else:
             day_kind = "weekday"
-            base_rate = offer.advertised_base_night_toman
+            price_toman = offer.advertised_base_night_toman
             min_stay = offer.min_stay_weekday
+            available = True
 
-        # Subtle week-by-week seasonal/demand drift (-3% .. +4%) so two consecutive weeks differ realistically.
-        if day_kind != "peak" and week_idx > 0:
-            drift = 1.0 + (((villa_hash + week_idx * 13) % 8) - 3) * 0.01
-            price_toman = _round_50k(base_rate * drift)
-        else:
-            price_toman = _round_50k(base_rate)
-
-        if effective_floor > 0:
-            price_toman = max(effective_floor, price_toman)
-
-        # Availability per specific date:
-        # Week 0 upcoming Thu/Fri follows offer.weekend_available verbatim (preserving curated double-booking cases).
-        if day_kind in ("weekend", "peak"):
-            if offset <= first_thu_offset + 1:
-                available = offer.weekend_available
-            else:
-                # Subsequent weekends: ~80% open, with realistic date-specific bookings.
-                available = ((villa_hash + week_idx * 7) % 10) >= 2
-                # Introduce realistic cross-platform conflict on week 2 for a small subset of villas
-                if (villa_hash % 11 == 0) and week_idx == 2 and offer.platform == "jajiga":
-                    available = False
-        else:
-            # Weekdays are mostly open (~92%)
-            available = ((villa_hash + offset * 5) % 13) != 0
-
-        # Last-minute discount (6%..12%) if the upcoming Thu/Fri is still unsold within 3 days!
-        last_minute_pct = 0.0
-        if available and day_kind == "weekend" and offset <= 3 and (offer_hash % 3 == 0):
-            last_minute_pct = float(6 + (offer_hash % 3) * 3)  # 6%, 9%, or 12%
-
-        entry: dict[str, Any] = {
-            "priceToman": price_toman,
+        calendar[iso] = {
+            "priceToman": int(price_toman),
             "available": available,
             "minStay": min_stay,
             "dayKind": day_kind,
         }
-        if last_minute_pct > 0:
-            entry["lastMinuteDiscountPct"] = last_minute_pct
-        calendar[iso] = entry
 
     return calendar
 
@@ -295,7 +235,6 @@ def build_canonical_snapshot(
     snapshot_path: Path,
     golden_path: Path,
     fetch_live_osm: bool = True,
-    min_nightly_toman: int = MIN_NIGHTLY_TOMAN,
 ) -> dict[str, Any]:
     seed_villas: list[dict[str, Any]] = json.loads(seed_path.read_text(encoding="utf-8"))
     osm_fc: dict[str, Any] = json.loads(fallback_osm_path.read_text(encoding="utf-8"))
@@ -336,20 +275,6 @@ def build_canonical_snapshot(
         offers: list[NormalizedOffer] = [
             normalize_raw_listing(raw, platform=raw["platform"]) for raw in item["offers"]
         ]
-        if min_nightly_toman > 0:
-            for o in offers:
-                if o.advertised_base_night_toman < min_nightly_toman:
-                    raise ValueError(
-                        f"Seed offer '{o.platform_offer_id}' ({item['publicId']}) has "
-                        f"advertised_base_night_toman={o.advertised_base_night_toman:,} < "
-                        f"MIN_NIGHTLY_TOMAN ({min_nightly_toman:,}). Fix kordan_seed.json first."
-                    )
-                if o.weekend_night_toman < min_nightly_toman:
-                    raise ValueError(
-                        f"Seed offer '{o.platform_offer_id}' ({item['publicId']}) has "
-                        f"weekend_night_toman={o.weekend_night_toman:,} < "
-                        f"MIN_NIGHTLY_TOMAN ({min_nightly_toman:,}). Fix kordan_seed.json first."
-                    )
         raw_offer_count += len(offers)
 
         circles = [
@@ -439,7 +364,6 @@ def build_canonical_snapshot(
                             o,
                             calendar_start_date,
                             days=calendar_days,
-                            min_nightly_toman=min_nightly_toman,
                         ),
                         "obfuscatedLat": o.lat,
                         "obfuscatedLng": o.lng,

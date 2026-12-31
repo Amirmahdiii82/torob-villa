@@ -48,7 +48,7 @@ const QUICK_AMENITIES: ReadonlyArray<{ key: string; label: string }> = [
   { key: 'billiards', label: 'بیلیارد' },
 ];
 
-const BUDGET_PRESETS = [12_000_000, 16_000_000, 22_000_000] as const;
+const BUDGET_PRESETS = [14_000_000, 20_000_000, 30_000_000] as const;
 
 export function SearchFilterBar({
   params,
@@ -340,7 +340,9 @@ export function SearchFilterBar({
                   </div>
 
                   <div className="space-y-1.5 pt-2 border-t border-[var(--t-border-divider)]">
-                    <span className="text-[var(--t-text-sec)] font-medium block">سقف بودجه کل</span>
+                    <span className="text-[var(--t-text-sec)] font-medium block">
+                      سقف بودجه کل اقامت ({toFaDigits(params.nights)} شب · {toFaDigits(params.guests)} نفر)
+                    </span>
                     <div className="flex flex-wrap gap-1.5">
                       {BUDGET_PRESETS.map((amount) => {
                         const active = params.maxBudgetToman === amount;

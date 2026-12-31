@@ -45,11 +45,11 @@ class CachedCatalogAdapter implements ProviderAdapter {
       available: input.cachedAvailable,
       minStaySatisfied: input.minStaySatisfied,
       realTotalToman: input.realTotalToman,
-      sourceMode: input.isSimulatedListing ? 'public_scraper' : this.mode,
+      sourceMode: this.mode,
       freshnessSec: input.freshnessSec,
       latencyMs: Number((performance.now() - start).toFixed(1)),
       checkedAt: new Date().toISOString(),
-      degradedFallback: input.isSimulatedListing,
+      degradedFallback: false,
     };
   }
 }
@@ -61,10 +61,10 @@ export class LiveQuoteAggregatorService {
 
   constructor() {
     this.adapters = new Map<PlatformId, ProviderAdapter>([
-      ['jajiga', new CachedCatalogAdapter('jajiga', 'partner_feed')],
-      ['shab', new CachedCatalogAdapter('shab', 'partner_feed')],
-      ['otaghak', new CachedCatalogAdapter('otaghak', 'partner_feed')],
-      ['jabama', new CachedCatalogAdapter('jabama', 'partner_feed')],
+      ['jajiga', new CachedCatalogAdapter('jajiga', 'public_scraper')],
+      ['shab', new CachedCatalogAdapter('shab', 'public_scraper')],
+      ['otaghak', new CachedCatalogAdapter('otaghak', 'public_scraper')],
+      ['jabama', new CachedCatalogAdapter('jabama', 'public_scraper')],
     ]);
   }
 
