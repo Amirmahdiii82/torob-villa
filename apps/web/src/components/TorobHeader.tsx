@@ -1,10 +1,11 @@
 'use client';
 
-import { Moon, Sun } from 'lucide-react';
+import { Moon, Scale, Sun } from 'lucide-react';
 import type { FormEvent } from 'react';
 
 import { SmartSearchBar } from '@/components/SmartSearchBar';
 import { TorobBrandMark } from '@/components/TorobBrandMark';
+import { toFaDigits } from '@/lib/format-fa';
 import type { SubregionStat } from '@/lib/types';
 
 interface TorobHeaderProps {
@@ -13,6 +14,8 @@ interface TorobHeaderProps {
   queryText: string;
   isCompiling: boolean;
   subregionStats: SubregionStat[];
+  compareCount?: number;
+  onOpenCompare?: () => void;
   onQueryTextChange: (value: string) => void;
   onCompileSubmit: (e: FormEvent) => void;
   onQuickPrompt: (query: string) => void;
@@ -27,6 +30,8 @@ export function TorobHeader({
   queryText,
   isCompiling,
   subregionStats,
+  compareCount = 0,
+  onOpenCompare,
   onQueryTextChange,
   onCompileSubmit,
   onQuickPrompt,
@@ -66,18 +71,34 @@ export function TorobHeader({
           </div>
         )}
 
-        <button
-          type="button"
-          onClick={onToggleTheme}
-          aria-label={isNight ? 'تغییر به حالت روشن' : 'تغییر به حالت تیره'}
-          className="cursor-pointer w-10 h-10 rounded-full border border-[var(--t-border-default)] bg-[var(--t-bg-fog)] hover:bg-[var(--t-bg-bright)] text-[var(--t-text-main)] flex items-center justify-center transition-colors shrink-0"
-        >
-          {isNight ? (
-            <Sun className="w-4 h-4" aria-hidden="true" />
-          ) : (
-            <Moon className="w-4 h-4" aria-hidden="true" />
+        <div className="flex items-center gap-2 shrink-0">
+          {compareCount > 0 && onOpenCompare && (
+            <button
+              type="button"
+              onClick={onOpenCompare}
+              className="cursor-pointer h-10 px-3 rounded-full border border-[var(--t-color-brand-red)]/35 bg-[var(--t-action-red-soft-bg)] text-[var(--t-action-red-soft-text)] hover:opacity-90 text-xs font-bold inline-flex items-center gap-1.5 tabular-fa transition-opacity"
+            >
+              <Scale className="w-3.5 h-3.5" aria-hidden="true" />
+              <span className="hidden sm:inline">مقایسه</span>
+              <span className="min-w-[18px] h-[18px] px-1 rounded-full bg-[var(--t-action-red-bg)] text-white text-[10px] font-extrabold inline-flex items-center justify-center">
+                {toFaDigits(compareCount)}
+              </span>
+            </button>
           )}
-        </button>
+
+          <button
+            type="button"
+            onClick={onToggleTheme}
+            aria-label={isNight ? 'تغییر به حالت روشن' : 'تغییر به حالت تیره'}
+            className="cursor-pointer w-10 h-10 rounded-full border border-[var(--t-border-default)] bg-[var(--t-bg-fog)] hover:bg-[var(--t-bg-bright)] text-[var(--t-text-main)] flex items-center justify-center transition-colors shrink-0"
+          >
+            {isNight ? (
+              <Sun className="w-4 h-4" aria-hidden="true" />
+            ) : (
+              <Moon className="w-4 h-4" aria-hidden="true" />
+            )}
+          </button>
+        </div>
       </div>
     </header>
   );

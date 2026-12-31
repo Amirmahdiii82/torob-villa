@@ -1,8 +1,11 @@
 import type {
+  CalendarMatrixResponse,
   CompiledIntentResponse,
+  FlexibleDatePattern,
   LiveQuoteResult,
   RankedVilla,
   StayDayType,
+  VillaDateShiftsResponse,
   VillaSearchParams,
   VillaSearchResponse,
 } from '@/lib/types';
@@ -133,4 +136,49 @@ export async function fetchVillaLiveQuotes(
     `/api/v1/villas/${encodeURIComponent(publicId)}/live-quotes?${qs.toString()}`,
   );
   return envelope.data.quotes;
+}
+
+export async function fetchCalendarMatrix(
+  params: VillaSearchParams,
+  pattern: FlexibleDatePattern = 'any',
+  signal?: AbortSignal,
+): Promise<CalendarMatrixResponse> {
+  const envelope = await requestJson<CalendarMatrixResponse>('/api/v1/villas/calendar-matrix', {
+    method: 'POST',
+    signal,
+    body: JSON.stringify({ ...params, pattern }),
+  });
+  return envelope.data;
+}
+
+export async function fetchVillaDateShifts(
+  publicId: string,
+  stay: {
+    guests: number;
+    adults?: number;
+    childrenUnder5?: number;
+    nights: number;
+    isWeekend: boolean;
+    dayType?: StayDayType;
+    checkIn?: string;
+    checkOut?: string;
+  },
+  signal?: AbortSignal,
+): Promise<VillaDateShiftsResponse> {
+  const qs = new URLSearchParams({
+    guests: String(stay.guests),
+    nights: String(stay.nights),
+    isWeekend: String(stay.isWeekend),
+  });
+  if (stay.adults !== undefined) qs.set('adults', String(stay.adults));
+  if (stay.childrenUnder5 !== undefined) qs.set('childrenUnder5', String(stay.childrenUnder5));
+  if (stay.dayType) qs.set('dayType', stay.dayType);
+  if (stay.checkIn) qs.set('checkIn', stay.checkIn);
+  if (stay.checkOut) qs.set('checkOut', stay.checkOut);
+
+  const envelope = await requestJson<VillaDateShiftsResponse>(
+    `/api/v1/villas/${encodeURIComponent(publicId)}/date-shifts?${qs.toString()}`,
+    { signal },
+  );
+  return envelope.data;
 }

@@ -10,7 +10,9 @@ import {
   Minus,
   Plus,
   RotateCcw,
+  Search,
   Star,
+  Wallet,
   X,
 } from 'lucide-react';
 import maplibregl from 'maplibre-gl';
@@ -44,6 +46,7 @@ interface KordanMapLibrePaneProps {
   subregionStats: SubregionStat[];
   selectedVillaId: string | null;
   subregion?: string;
+  maxBudgetToman?: number;
   isNight: boolean;
   isExpanded?: boolean;
   onToggleExpand?: () => void;
@@ -51,7 +54,17 @@ interface KordanMapLibrePaneProps {
   onHoverVilla: (publicId: string) => void;
   onSelectSubregion: (subregion?: string) => void;
   onApplyBboxFilter: (bbox: [number, number, number, number] | undefined) => void;
+  onApplyBudget?: (maxBudgetToman: number | undefined) => void;
+  onBottomOverlayChange?: (hasOverlay: boolean) => void;
   hasActiveBbox: boolean;
+}
+
+interface MarkerDomEntry {
+  marker: maplibregl.Marker;
+  inner: HTMLButtonElement;
+  price: number;
+  isSelected: boolean;
+  isCluster: boolean;
 }
 
 interface VillaPointProps {
@@ -68,6 +81,7 @@ export function KordanMapLibrePane({
   subregionStats,
   selectedVillaId,
   subregion,
+  maxBudgetToman,
   isNight,
   isExpanded = false,
   onToggleExpand,
@@ -75,6 +89,8 @@ export function KordanMapLibrePane({
   onHoverVilla,
   onSelectSubregion,
   onApplyBboxFilter,
+  onApplyBudget,
+  onBottomOverlayChange,
   hasActiveBbox,
 }: KordanMapLibrePaneProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
@@ -88,7 +104,7 @@ export function KordanMapLibrePane({
   const onApplyBboxRef = useRef(onApplyBboxFilter);
   const onSelectSubregionRef = useRef(onSelectSubregion);
   const onHoverVillaRef = useRef(onHoverVilla);
-  const markersRef = useRef<maplibregl.Marker[]>([]);
+  const markersRef = useRef<MarkerDomEntry[]>([]);
   const intersectionCacheRef = useRef<Map<string, GeoJSON.FeatureCollection>>(new Map());
 
   const [styleReadyTick, setStyleReadyTick] = useState(0);
@@ -97,7 +113,61 @@ export function KordanMapLibrePane({
   const [previewVilla, setPreviewVilla] = useState<RankedVilla | null>(null);
   const [visitedIds, setVisitedIds] = useState<Set<string>>(() => new Set());
   const [autoSearchOnMove, setAutoSearchOnMove] = useState(false);
+  const [mapMovedByUser, setMapMovedByUser] = useState(false);
   const [layerMode, setLayerMode] = useState<MapLayerMode>('map');
+
+  // Local 60fps Budget Dimming state (isolated from page.tsx — zero parent re-renders while sliding!)
+  const priceBounds = useMemo(() => {
+    const prices = villas.map((v) => v.winningOffer.pricing.realTotalToman).filter((p) => p > 0);
+    if (prices.length === 0) return { min: 6_000_000, max: 30_000_000 };
+    const rawMin = Math.min(...prices);
+    const rawMax = Math.max(...prices);
+    const min = Math.max(2_000_000, Math.floor(rawMin / 500_000) * 500_000);
+    const max = Math.max(min + 1_000_000, Math.ceil(rawMax / 500_000) * 500_000);
+    return { min, max };
+  }, [villas]);
+
+  const boundsKey = `${maxBudgetToman ?? ''}:${priceBounds.min}:${priceBounds.max}`;
+  const defaultBudget = maxBudgetToman
+    ? Math.min(priceBounds.max, Math.max(priceBounds.min, maxBudgetToman))
+    : priceBounds.max;
+
+  const [budgetSliderOpen, setBudgetSliderOpen] = useState(false);
+  const [draftBudgetState, setDraftBudgetState] = useState<{ key: string; value: number }>({
+    key: '',
+    value: defaultBudget,
+  });
+  const draftBudget = draftBudgetState.key === boundsKey ? draftBudgetState.value : defaultBudget;
+  const activeBudgetCutoffRef = useRef<number | null>(null);
+
+  const applyBudgetDimmingToDom = useCallback((cutoff: number | null) => {
+    activeBudgetCutoffRef.current = cutoff;
+    for (const entry of markersRef.current) {
+      if (entry.isCluster) {
+        const dimmed = cutoff !== null && entry.price > cutoff;
+        entry.inner.style.opacity = dimmed ? '0.32' : '1';
+        continue;
+      }
+      const dimmed = cutoff !== null && entry.price > cutoff;
+      entry.inner.style.opacity = dimmed ? '0.24' : '1';
+      entry.inner.style.transform = entry.isSelected
+        ? 'scale(1.08)'
+        : dimmed
+          ? 'scale(0.92)'
+          : 'scale(1)';
+    }
+  }, []);
+
+  // Re-apply dimming whenever slider opens/closes or draftBudget changes
+  useEffect(() => {
+    const effectiveCutoff = budgetSliderOpen && draftBudget < priceBounds.max ? draftBudget : null;
+    applyBudgetDimmingToDom(effectiveCutoff);
+  }, [budgetSliderOpen, draftBudget, priceBounds.max, applyBudgetDimmingToDom]);
+
+  // Notify parent when any bottom map overlay is active (mobile mutual exclusion: previewVilla > BudgetSlider > CompareFloatingBar)
+  useEffect(() => {
+    onBottomOverlayChange?.(Boolean(previewVilla || budgetSliderOpen));
+  }, [previewVilla, budgetSliderOpen, onBottomOverlayChange]);
 
   useEffect(() => {
     isNightRef.current = isNight;
@@ -195,8 +265,11 @@ export function KordanMapLibrePane({
           return;
         }
         if (autoSearchRef.current) {
+          setMapMovedByUser(false);
           const b = map.getBounds();
           onApplyBboxRef.current([b.getWest(), b.getSouth(), b.getEast(), b.getNorth()]);
+        } else {
+          setMapMovedByUser(true);
         }
       });
 
@@ -220,7 +293,7 @@ export function KordanMapLibrePane({
 
     return () => {
       disposed = true;
-      markersRef.current.forEach((m) => m.remove());
+      markersRef.current.forEach((m) => m.marker.remove());
       markersRef.current = [];
       mapRef.current?.remove();
       mapRef.current = null;
@@ -270,7 +343,7 @@ export function KordanMapLibrePane({
     const map = mapRef.current;
     if (!map || styleReadyTick === 0) return;
 
-    markersRef.current.forEach((m) => m.remove());
+    markersRef.current.forEach((m) => m.marker.remove());
     markersRef.current = [];
 
     const bounds = map.getBounds();
@@ -349,7 +422,13 @@ export function KordanMapLibrePane({
         const marker = new maplibregl.Marker({ element: wrapper, anchor: 'center' })
           .setLngLat([lng, lat])
           .addTo(map);
-        markersRef.current.push(marker);
+        markersRef.current.push({
+          marker,
+          inner,
+          price: props.minPrice ?? 0,
+          isSelected: false,
+          isCluster: true,
+        });
       } else if (props.villaId) {
         const villa = villaById.get(props.villaId);
         if (!villa) continue;
@@ -367,6 +446,8 @@ export function KordanMapLibrePane({
         inner.style.boxShadow = isSelected
           ? '0 6px 18px rgba(215, 57, 72, 0.36)'
           : '0 2px 8px rgba(15, 23, 42, 0.14)';
+        inner.style.transition =
+          'opacity 140ms ease, transform 140ms cubic-bezier(0.23, 1, 0.32, 1)';
         inner.className = `tv-pin-inner cursor-pointer relative flex items-center gap-1.5 px-2.5 py-1 rounded-full border text-xs font-extrabold tabular-fa whitespace-nowrap ${
           isSelected
             ? 'bg-[#D73948] text-white border-[#D73948] ring-2 ring-white'
@@ -395,6 +476,8 @@ export function KordanMapLibrePane({
           ev.stopPropagation();
           lastMarkerClickAtRef.current = Date.now();
           onHoverVillaRef.current(villa.publicId);
+          // Mutual exclusion: opening preview closes budget slider so they never collide on mobile
+          setBudgetSliderOpen(false);
           setPreviewVilla(villa);
           setVisitedIds((prev) => {
             if (prev.has(villa.publicId)) return prev;
@@ -407,9 +490,18 @@ export function KordanMapLibrePane({
         const marker = new maplibregl.Marker({ element: wrapper, anchor: 'bottom' })
           .setLngLat([lng, lat])
           .addTo(map);
-        markersRef.current.push(marker);
+        markersRef.current.push({
+          marker,
+          inner,
+          price: villa.winningOffer.pricing.realTotalToman,
+          isSelected,
+          isCluster: false,
+        });
       }
     }
+
+    // Re-apply active budget dimming immediately after marker rebuild so zoom/pan never resets dimming!
+    applyBudgetDimmingToDom(activeBudgetCutoffRef.current);
   }, [
     clusterIndex,
     villaById,
@@ -418,6 +510,7 @@ export function KordanMapLibrePane({
     visitedIds,
     styleReadyTick,
     viewportTick,
+    applyBudgetDimmingToDom,
   ]);
 
   // Show partner-safe approximate neighborhood zone
@@ -565,7 +658,10 @@ export function KordanMapLibrePane({
           {hasActiveBbox && !autoSearchOnMove && (
             <button
               type="button"
-              onClick={() => onApplyBboxFilter(undefined)}
+              onClick={() => {
+                setMapMovedByUser(false);
+                onApplyBboxFilter(undefined);
+              }}
               style={{ boxShadow: 'var(--t-shadow-sm)' }}
               className="cursor-pointer h-8 px-2.5 rounded-xl bg-[var(--t-bg-fog)] border border-[var(--t-border-default)] text-[11px] font-bold text-[var(--t-color-brand-red)] flex items-center gap-1"
             >
@@ -576,10 +672,28 @@ export function KordanMapLibrePane({
         </div>
       </div>
 
-      {/* Floating Vertical Control Rail (Zoom, Map/Satellite, Fullscreen, Recenter) */}
+      {/* Baymard "Search This Area" Floating Pill after Manual Pan/Zoom */}
+      {mapMovedByUser && !autoSearchOnMove && (
+        <div className="absolute top-14 inset-x-0 z-20 flex justify-center pointer-events-none">
+          <button
+            type="button"
+            onClick={() => {
+              setMapMovedByUser(false);
+              emitCurrentBounds();
+            }}
+            style={{ boxShadow: 'var(--t-shadow-md)' }}
+            className="pointer-events-auto cursor-pointer h-9 px-4 rounded-full bg-[var(--t-ink-active-bg)] text-[var(--t-ink-active-fg)] hover:opacity-95 active:scale-[0.97] text-xs font-bold inline-flex items-center gap-1.5 transition-[opacity,transform]"
+          >
+            <Search className="w-3.5 h-3.5" aria-hidden="true" />
+            <span>جستجو در این محدوده</span>
+          </button>
+        </div>
+      )}
+
+      {/* Floating Vertical Control Rail (Zoom, Budget Dimmer, Map/Satellite, Fullscreen, Recenter) */}
       <div
         className={`absolute end-3 z-20 flex flex-col items-center gap-2 ${
-          previewVilla ? 'bottom-32 sm:bottom-4' : 'bottom-20 lg:bottom-4'
+          previewVilla || budgetSliderOpen ? 'bottom-36 sm:bottom-4' : 'bottom-20 lg:bottom-4'
         }`}
       >
         {/* Zoom Pill */}
@@ -604,6 +718,29 @@ export function KordanMapLibrePane({
             <Minus className="w-4 h-4" aria-hidden="true" />
           </button>
         </div>
+
+        {/* Budget Dimming Slider Toggle (60fps local pin dimming, zero Choropleth/Heatmap soup) */}
+        <button
+          type="button"
+          onClick={() => {
+            setBudgetSliderOpen((open) => {
+              const next = !open;
+              if (next) setPreviewVilla(null);
+              return next;
+            });
+          }}
+          aria-pressed={budgetSliderOpen}
+          aria-label="فیلتر زنده بودجه روی نقشه"
+          title="فیلتر زنده بودجه روی نقشه"
+          style={{ boxShadow: 'var(--t-shadow-md)' }}
+          className={`cursor-pointer w-9 h-9 rounded-xl border flex items-center justify-center transition-colors ${
+            budgetSliderOpen
+              ? 'bg-[var(--t-action-red-bg)] text-white border-transparent'
+              : 'bg-[var(--t-bg-fog)] text-[var(--t-text-main)] border-[var(--t-border-default)] hover:bg-[var(--t-bg-bright)]'
+          }`}
+        >
+          <Wallet className="w-4 h-4" aria-hidden="true" />
+        </button>
 
         {/* Map / Satellite Toggle */}
         <button
@@ -656,11 +793,70 @@ export function KordanMapLibrePane({
         </button>
       </div>
 
+      {/* Local 60fps Budget Dimmer Dock (Mutually exclusive with previewVilla) */}
+      {budgetSliderOpen && !previewVilla && villas.length > 0 && (
+        <div
+          style={{ boxShadow: 'var(--t-shadow-lg)' }}
+          className="absolute bottom-20 lg:bottom-4 inset-x-3 sm:inset-x-4 mx-auto max-w-[420px] z-30 rounded-2xl bg-[var(--t-bg-fog)]/95 backdrop-blur-md border border-[var(--t-border-default)] p-3.5 space-y-2.5 tabular-fa"
+        >
+          <div className="flex items-center justify-between gap-2 text-xs">
+            <span className="font-extrabold text-[var(--t-text-main)] flex items-center gap-1.5">
+              <Wallet className="w-3.5 h-3.5 text-[var(--t-color-brand-red)]" aria-hidden="true" />
+              <span>سقف بودجه روی نقشه: {formatMillionLabel(draftBudget)}</span>
+            </span>
+            <button
+              type="button"
+              onClick={() => setBudgetSliderOpen(false)}
+              aria-label="بستن اسلایدر بودجه"
+              className="cursor-pointer p-1 rounded-lg text-[var(--t-text-muted)] hover:bg-[var(--t-bg-bright)]"
+            >
+              <X className="w-3.5 h-3.5" aria-hidden="true" />
+            </button>
+          </div>
+
+          <input
+            type="range"
+            aria-label="تنظیم سقف بودجه نقشه"
+            min={priceBounds.min}
+            max={priceBounds.max}
+            step={500_000}
+            value={draftBudget}
+            onInput={(e) => {
+              const next = Number((e.target as HTMLInputElement).value);
+              applyBudgetDimmingToDom(next < priceBounds.max ? next : null);
+            }}
+            onChange={(e) => setDraftBudgetState({ key: boundsKey, value: Number(e.target.value) })}
+            className="w-full accent-[var(--t-color-brand-red)] cursor-pointer"
+          />
+
+          <div className="flex items-center justify-between gap-2 text-[11px]">
+            <span className="text-[var(--t-text-sec)]">
+              {toFaDigits(
+                villas.filter((v) => v.winningOffer.pricing.realTotalToman <= draftBudget).length,
+              )}{' '}
+              از {toFaDigits(villas.length)} اقامتگاه در این بودجه
+            </span>
+            {onApplyBudget && (
+              <button
+                type="button"
+                onClick={() => {
+                  onApplyBudget(draftBudget < priceBounds.max ? draftBudget : undefined);
+                  setBudgetSliderOpen(false);
+                }}
+                className="cursor-pointer h-8 px-3 rounded-lg bg-[var(--t-action-red-bg)] hover:bg-[var(--t-action-red-bg-hover)] text-white text-[11px] font-bold transition-colors"
+              >
+                اعمال روی لیست
+              </button>
+            )}
+          </div>
+        </div>
+      )}
+
       {/* Centered Bottom Preview Card */}
       {previewVilla && (
         <div
           style={{ boxShadow: 'var(--t-shadow-lg)' }}
-          className="absolute bottom-4 inset-x-4 mx-auto max-w-[420px] z-30 rounded-2xl bg-[var(--t-bg-fog)] border border-[var(--t-border-default)] p-3 flex items-center gap-3"
+          className="absolute bottom-20 lg:bottom-4 inset-x-3 sm:inset-x-4 mx-auto max-w-[420px] z-30 rounded-2xl bg-[var(--t-bg-fog)] border border-[var(--t-border-default)] p-3 flex items-center gap-3"
         >
           <div className="relative w-24 h-20 rounded-xl overflow-hidden shrink-0 bg-[var(--t-bg-bright)]">
             <img

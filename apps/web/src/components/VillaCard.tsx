@@ -1,6 +1,16 @@
 'use client';
 
-import { AlertTriangle, ChevronLeft, ChevronRight, MapPin, Star, Zap } from 'lucide-react';
+import {
+  AlertTriangle,
+  Check,
+  ChevronLeft,
+  ChevronRight,
+  MapPin,
+  MessageSquareQuote,
+  Scale,
+  Star,
+  Zap,
+} from 'lucide-react';
 import { useState } from 'react';
 
 import {
@@ -19,8 +29,11 @@ interface VillaCardProps {
   guests: number;
   showBaitPrice?: boolean;
   isSelected: boolean;
+  isCompared?: boolean;
+  compareDisabled?: boolean;
   onHover: (publicId: string) => void;
   onOpenDossier: (villa: RankedVilla) => void;
+  onToggleCompare?: (villa: RankedVilla) => void;
 }
 
 const FALLBACK_SVG =
@@ -32,8 +45,11 @@ export function VillaCard({
   guests,
   showBaitPrice = false,
   isSelected,
+  isCompared = false,
+  compareDisabled = false,
   onHover,
   onOpenDossier,
+  onToggleCompare,
 }: VillaCardProps) {
   const [photoIndex, setPhotoIndex] = useState(0);
   const photos = villa.photos.length > 0 ? villa.photos : [FALLBACK_SVG];
@@ -98,6 +114,38 @@ export function VillaCard({
             <AlertTriangle className="w-3 h-3" aria-hidden="true" />
             <span>استعلام تقویم</span>
           </span>
+        )}
+
+        {onToggleCompare && (
+          <button
+            type="button"
+            disabled={!isCompared && compareDisabled}
+            onClick={(e) => {
+              e.stopPropagation();
+              onToggleCompare(villa);
+            }}
+            aria-pressed={isCompared}
+            aria-label={isCompared ? 'حذف از مقایسه' : 'افزودن به مقایسه'}
+            title={
+              isCompared
+                ? 'حذف از مقایسه'
+                : compareDisabled
+                  ? 'حداکثر ۳ اقامتگاه قابل مقایسه است'
+                  : 'افزودن به مقایسه'
+            }
+            className={`cursor-pointer absolute bottom-2 start-2 h-7 px-2 rounded-lg text-[10px] font-bold inline-flex items-center gap-1 backdrop-blur-sm transition-colors disabled:opacity-45 disabled:cursor-not-allowed ${
+              isCompared
+                ? 'bg-[var(--t-action-red-bg)] text-white shadow'
+                : 'bg-zinc-950/65 hover:bg-zinc-950/85 text-white'
+            }`}
+          >
+            {isCompared ? (
+              <Check className="w-3 h-3" aria-hidden="true" />
+            ) : (
+              <Scale className="w-3 h-3" aria-hidden="true" />
+            )}
+            <span>{isCompared ? 'در مقایسه' : 'مقایسه'}</span>
+          </button>
         )}
 
         {photos.length > 1 && (
@@ -208,6 +256,24 @@ export function VillaCard({
               </span>
             ))}
           </div>
+
+          {/* Evidence-Grounded Verbatim Quote Strip (only rendered when evidence matched) */}
+          {villa.evidenceHighlight && (
+            <div className="mt-1 px-2.5 py-1.5 rounded-lg bg-[var(--t-status-positive-bg)]/60 border border-[var(--t-status-positive-text)]/15 text-[11px] text-[var(--t-text-main)] flex items-start gap-1.5 leading-snug">
+              <MessageSquareQuote
+                className="w-3.5 h-3.5 text-[var(--t-status-positive-text)] shrink-0 mt-0.5"
+                aria-hidden="true"
+              />
+              <p className="m-0 line-clamp-1 sm:line-clamp-2 min-w-0">
+                <span className="font-bold text-[var(--t-status-positive-text)]">
+                  {villa.evidenceHighlight.platform
+                    ? `نظر ${PLATFORM_LABEL[villa.evidenceHighlight.platform]}: `
+                    : 'شاهد تاییدشده: '}
+                </span>
+                <span>«{villa.evidenceHighlight.quote}»</span>
+              </p>
+            </div>
+          )}
         </div>
 
         {/* Torob Multi-Seller Comparison Strip */}

@@ -8,6 +8,7 @@ import type {
   SubregionStat,
   VillaSearchCriteria,
 } from '#modules/catalog/domain/catalog.types.js';
+import { evaluateVillaEvidence } from '#modules/catalog/domain/evidence-matcher.js';
 import {
   calculateRealOfferPrice,
   resolveGuestBreakdown,
@@ -70,7 +71,7 @@ function buildTradeoffNote(
     (o) =>
       o.platform !== winner.platform &&
       o.pricing.realTotalToman <= Math.round(winner.pricing.realTotalToman * 1.12) &&
-      (o.complaintWindowHours >= 18 && winner.complaintWindowHours <= 2 ||
+      ((o.complaintWindowHours >= 18 && winner.complaintWindowHours <= 2) ||
         (Boolean(o.isInstantBook) && !winner.isInstantBook)),
   );
 
@@ -272,6 +273,9 @@ export function evaluateVillaForCriteria(
   else if (riskLevel === 'watch') score -= 8;
   if (winningOffer.pricing.priceShockPct > 120) score -= 12;
 
+  const evidenceEval = evaluateVillaEvidence(villa, criteria);
+  score += evidenceEval.scoreBoost;
+
   const baseCapacities = new Set(allOffers.map((o) => o.baseCapacity));
   const matchScore = Math.max(10, Math.min(99, score));
 
@@ -289,13 +293,18 @@ export function evaluateVillaForCriteria(
     whyRanked: buildGroundedExplanation(villa, winningOffer, arbitrageSavingToman, riskLevel),
     tradeoffNote: buildTradeoffNote(winningOffer, bookable),
     hasBaseCapacitySpread: baseCapacities.size > 1,
+    evidenceHighlight: evidenceEval.highlight,
   };
 }
 
 function passesHardFilters(
   evaluated: RankedVilla,
   criteria: VillaSearchCriteria,
-  options: { includeSubregionAndBbox?: boolean; relaxBudgetPct?: number; relaxAmenities?: boolean } = {},
+  options: {
+    includeSubregionAndBbox?: boolean;
+    relaxBudgetPct?: number;
+    relaxAmenities?: boolean;
+  } = {},
 ): boolean {
   const { includeSubregionAndBbox = true, relaxBudgetPct = 0, relaxAmenities = false } = options;
 
@@ -345,6 +354,12 @@ function passesHardFilters(
     if (criteria.requireNoStairs && isClaimContradicted(evaluated, 'no_stairs_elderly')) {
       return false;
     }
+    if (criteria.evidenceTerms && criteria.evidenceTerms.length > 0) {
+      // Hard-reject ONLY on explicit contradiction (stance < 0 or negative homeTruth).
+      // Absence of a matching quote NEVER deletes a villa.
+      const ev = evaluateVillaEvidence(evaluated, criteria);
+      if (ev.hardRejected) return false;
+    }
   }
 
   if (!relaxAmenities && criteria.amenities && criteria.amenities.length > 0) {
@@ -355,7 +370,10 @@ function passesHardFilters(
   return true;
 }
 
-function sortRankedVillas(villas: RankedVilla[], sortMode: VillaSearchCriteria['sortMode']): RankedVilla[] {
+function sortRankedVillas(
+  villas: RankedVilla[],
+  sortMode: VillaSearchCriteria['sortMode'],
+): RankedVilla[] {
   const sorted = [...villas];
   if (sortMode === 'lowest_real') {
     sorted.sort(

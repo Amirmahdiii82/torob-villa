@@ -8,6 +8,7 @@ import {
   resolveStayDateWindow,
 } from '#modules/catalog/domain/calendar-date.util.js';
 import type { StayDayType } from '#modules/catalog/domain/catalog.types.js';
+import { extractNonDuplicateEvidenceTerms } from '#modules/catalog/domain/evidence-matcher.js';
 import {
   buildDefaultAdvisorNote,
   buildIntentChips,
@@ -284,6 +285,13 @@ export class IntentCompilerService {
         : resolvedBase.checkIn;
     const checkOut = addDaysIso(checkIn, nights);
 
+    const evidenceTerms = extractNonDuplicateEvidenceTerms(normalized, {
+      requireVerifiedWarmPool,
+      requireAsphaltRoad,
+      requireSignal4g,
+      requireNoStairs,
+    });
+
     const core: Omit<CompiledSearchIntent, 'detectedChips' | 'advisorNote'> = {
       rawQuery,
       guests,
@@ -299,6 +307,7 @@ export class IntentCompilerService {
       propertyType: llm.propertyType ?? det.propertyType ?? undefined,
       vibe: llm.vibe ?? det.vibe ?? undefined,
       amenities: mergedAmenities,
+      evidenceTerms,
       requireVerifiedWarmPool,
       requireAsphaltRoad,
       requireSignal4g,

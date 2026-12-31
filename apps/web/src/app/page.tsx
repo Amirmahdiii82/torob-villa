@@ -4,6 +4,8 @@ import { List, Map as MapIcon } from 'lucide-react';
 import type { FormEvent } from 'react';
 import { useCallback, useEffect, useState } from 'react';
 
+import { CompareFloatingBar } from '@/components/CompareFloatingBar';
+import { CompareVillasModal } from '@/components/CompareVillasModal';
 import { HomeHeroView } from '@/components/HomeHeroView';
 import { KordanMapLibrePane } from '@/components/KordanMapLibrePane';
 import { MoreFiltersModal } from '@/components/MoreFiltersModal';
@@ -11,8 +13,9 @@ import { SearchFilterBar } from '@/components/SearchFilterBar';
 import { TorobHeader } from '@/components/TorobHeader';
 import { VillaCard } from '@/components/VillaCard';
 import { VillaDossierDrawer } from '@/components/VillaDossierDrawer';
+import { useCompareShortlist } from '@/hooks/useCompareShortlist';
 import { compileNaturalIntent, fetchVillaById, searchVillas } from '@/lib/api-client';
-import { toFaDigits } from '@/lib/format-fa';
+import { formatMillionLabel, toFaDigits } from '@/lib/format-fa';
 import {
   addDaysIso,
   diffDaysIso,
@@ -118,6 +121,8 @@ function parseParamsFromUrl(
 
   const rawAmenities = sp.get('amenities');
   const amenities = rawAmenities ? rawAmenities.split(',').filter(Boolean) : undefined;
+  const rawEvidence = sp.get('evidence');
+  const evidenceTerms = rawEvidence ? rawEvidence.split('|').filter(Boolean) : undefined;
   const rawBeds = Number(sp.get('beds'));
   const minBedrooms =
     Number.isInteger(rawBeds) && rawBeds >= 1 && rawBeds <= 10 ? rawBeds : undefined;
@@ -128,6 +133,7 @@ function parseParamsFromUrl(
     propertyType ||
     minBedrooms ||
     (amenities && amenities.length > 0) ||
+    (evidenceTerms && evidenceTerms.length > 0) ||
     sp.get('pool') === '1' ||
     sp.get('asphalt') === '1' ||
     sp.get('signal') === '1' ||
@@ -169,6 +175,7 @@ function parseParamsFromUrl(
       propertyType,
       minBedrooms,
       amenities,
+      evidenceTerms,
       requireVerifiedWarmPool: sp.get('pool') === '1',
       requireAsphaltRoad: sp.get('asphalt') === '1',
       requireSignal4g: sp.get('signal') === '1',
@@ -184,6 +191,7 @@ function writeStateToUrl(
   params: VillaSearchParams,
   villaId: string | null,
   queryText: string,
+  compareIds: readonly string[],
   push = false,
 ): void {
   if (typeof window === 'undefined') return;
@@ -203,6 +211,7 @@ function writeStateToUrl(
     'sort',
     'type',
     'amenities',
+    'evidence',
     'pool',
     'asphalt',
     'signal',
@@ -211,6 +220,7 @@ function writeStateToUrl(
     'safe',
     'beds',
     'villa',
+    'compare',
     'q',
   ]) {
     sp.delete(key);
@@ -220,6 +230,7 @@ function writeStateToUrl(
 
   if (screen === 'home') {
     if (villaId) sp.set('villa', villaId);
+    if (compareIds.length > 0) sp.set('compare', compareIds.join(','));
     const nextHomeHref = url.toString();
     if (nextHomeHref === window.location.href) return;
     if (push) window.history.pushState({}, '', nextHomeHref);
@@ -248,6 +259,9 @@ function writeStateToUrl(
   if (params.amenities && params.amenities.length > 0) {
     sp.set('amenities', params.amenities.join(','));
   }
+  if (params.evidenceTerms && params.evidenceTerms.length > 0) {
+    sp.set('evidence', params.evidenceTerms.join('|'));
+  }
   if (params.requireVerifiedWarmPool) sp.set('pool', '1');
   if (params.requireAsphaltRoad) sp.set('asphalt', '1');
   if (params.requireSignal4g) sp.set('signal', '1');
@@ -257,6 +271,7 @@ function writeStateToUrl(
   if (params.minBedrooms) sp.set('beds', String(params.minBedrooms));
   if (queryText.trim()) sp.set('q', queryText.trim());
   if (villaId) sp.set('villa', villaId);
+  if (compareIds.length > 0) sp.set('compare', compareIds.join(','));
 
   const nextHref = url.toString();
   if (nextHref === window.location.href) return;
@@ -284,11 +299,14 @@ export default function HomePage() {
   }>({ id: '', villa: null });
   const [isCompiling, setIsCompiling] = useState(false);
   const [moreFiltersOpen, setMoreFiltersOpen] = useState(false);
+  const [mapHasBottomOverlay, setMapHasBottomOverlay] = useState(false);
   const [urlHydrated, setUrlHydrated] = useState(false);
   const [lastFetch, setLastFetch] = useState<{ key: string; error: string | null }>({
     key: '',
     error: null,
   });
+
+  const compare = useCompareShortlist(villas, nearMatches, params);
 
   const requestKey = JSON.stringify(params);
   const isLoading = lastFetch.key !== requestKey;
@@ -311,11 +329,19 @@ export default function HomePage() {
     return () => window.removeEventListener('popstate', syncFromUrl);
   }, []);
 
-  // Keep shareable URL synchronized with active search filters & opened villa Drawer.
+  // Keep shareable URL synchronized with active search filters, opened villa Drawer, and ?compare=.
   useEffect(() => {
-    if (!urlHydrated) return;
-    writeStateToUrl(screen, params, dossierVillaId, queryText, false);
-  }, [urlHydrated, screen, params, dossierVillaId, queryText]);
+    if (!urlHydrated || !compare.hydrated) return;
+    writeStateToUrl(screen, params, dossierVillaId, queryText, compare.compareIds, false);
+  }, [
+    urlHydrated,
+    compare.hydrated,
+    screen,
+    params,
+    dossierVillaId,
+    queryText,
+    compare.compareIds,
+  ]);
 
   const navigateScreen = useCallback(
     (nextScreen: 'home' | 'results', region?: string) => {
@@ -326,14 +352,14 @@ export default function HomePage() {
         setQueryText('');
         setDossierVillaId(null);
         setParams(fresh);
-        writeStateToUrl('home', fresh, null, '', true);
+        writeStateToUrl('home', fresh, null, '', compare.compareIds, true);
         return;
       }
       setScreen('results');
       const nextParams = { ...params, subregion: region, bbox: undefined };
-      writeStateToUrl('results', nextParams, dossierVillaId, queryText, true);
+      writeStateToUrl('results', nextParams, dossierVillaId, queryText, compare.compareIds, true);
     },
-    [params, dossierVillaId, queryText],
+    [params, dossierVillaId, queryText, compare.compareIds],
   );
 
   useEffect(() => {
@@ -445,6 +471,10 @@ export default function HomePage() {
         propertyType: compiled.propertyType,
         vibe: compiled.vibe,
         amenities: compiled.amenities.length > 0 ? compiled.amenities : undefined,
+        evidenceTerms:
+          compiled.evidenceTerms && compiled.evidenceTerms.length > 0
+            ? compiled.evidenceTerms
+            : undefined,
         bbox: undefined,
         requireVerifiedWarmPool: compiled.requireVerifiedWarmPool,
         requireAsphaltRoad: compiled.requireAsphaltRoad,
@@ -481,13 +511,13 @@ export default function HomePage() {
         const fresh = { ...createDefaultParams(), subregion, bbox: undefined };
         setParams(fresh);
         setScreen('results');
-        writeStateToUrl('results', fresh, dossierVillaId, '', true);
+        writeStateToUrl('results', fresh, dossierVillaId, '', compare.compareIds, true);
         return;
       }
       setParams((prev) => ({ ...prev, subregion, bbox: undefined }));
       navigateScreen('results', subregion);
     },
-    [screen, dossierVillaId, navigateScreen],
+    [screen, dossierVillaId, compare.compareIds, navigateScreen],
   );
 
   const handlePickCategory = (category: PropertyType | 'all') => {
@@ -526,8 +556,32 @@ export default function HomePage() {
     (params.minBedrooms ? 1 : 0) +
     (params.onlyVerifiedSafe ? 1 : 0) +
     (params.requireAsphaltRoad ? 1 : 0) +
+    (params.requireSignal4g ? 1 : 0) +
     (params.requireNoStairs ? 1 : 0) +
     extraAmenitiesCount;
+
+  // Baymard Recovery Empty State: pinpoint the single most restrictive filter to relax in 1 click.
+  const recoveryAction: { label: string; apply: () => void } | null = params.maxBudgetToman
+    ? {
+        label: `حذف سقف بودجه ${formatMillionLabel(params.maxBudgetToman)}`,
+        apply: () => updateParams({ maxBudgetToman: undefined }),
+      }
+    : params.bbox
+      ? {
+          label: 'حذف محدودیت کادر نقشه',
+          apply: () => updateParams({ bbox: undefined }),
+        }
+      : params.subregion
+        ? {
+            label: `جستجو در کل محور کردان (به‌جای ${params.subregion})`,
+            apply: () => updateParams({ subregion: undefined }),
+          }
+        : params.onlyInstantBook
+          ? {
+              label: 'نمایش اقامتگاه‌های غیرفوری هم',
+              apply: () => updateParams({ onlyInstantBook: false }),
+            }
+          : null;
 
   const handleOpenDossier = useCallback((villa: RankedVilla) => {
     setDossierVillaId(villa.publicId);
@@ -547,6 +601,8 @@ export default function HomePage() {
         queryText={queryText}
         isCompiling={isCompiling}
         subregionStats={subregionStats}
+        compareCount={compare.compareIds.length}
+        onOpenCompare={() => compare.setIsModalOpen(true)}
         onQueryTextChange={setQueryText}
         onCompileSubmit={handleCompileSubmit}
         onQuickPrompt={handleQuickPrompt}
@@ -635,21 +691,36 @@ export default function HomePage() {
               ) : !isLoading && !errorMsg && villas.length === 0 && nearMatches.length === 0 ? (
                 <div className="p-8 rounded-2xl bg-[var(--t-bg-fog)] border border-[var(--t-border-divider)] text-center space-y-3">
                   <p className="text-sm font-bold text-[var(--t-text-main)] m-0">
-                    اقامتگاهی با این فیلترها پیدا نشد.
+                    اقامتگاهی با این ترکیب فیلترها پیدا نشد.
                   </p>
                   <p className="text-xs text-[var(--t-text-sec)] m-0">
-                    فیلترها را تغییر دهید یا محدوده نقشه را جابه‌جا کنید.
+                    سخت‌ترین فیلتر فعلی را بردارید یا همه اقامتگاه‌ها را ببینید.
                   </p>
-                  <button
-                    type="button"
-                    onClick={handleResetFilters}
-                    className="cursor-pointer h-9 px-4 rounded-xl bg-[var(--t-action-red-bg)] text-white text-xs font-bold"
-                  >
-                    نمایش همه اقامتگاه‌ها
-                  </button>
+                  <div className="flex flex-wrap items-center justify-center gap-2 pt-1">
+                    {recoveryAction && (
+                      <button
+                        type="button"
+                        onClick={recoveryAction.apply}
+                        className="cursor-pointer min-h-[40px] px-4 rounded-xl bg-[var(--t-action-red-bg)] hover:bg-[var(--t-action-red-bg-hover)] text-white text-xs font-bold transition-colors"
+                      >
+                        {recoveryAction.label}
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      onClick={handleResetFilters}
+                      className={`cursor-pointer min-h-[40px] px-4 rounded-xl text-xs font-bold transition-colors ${
+                        recoveryAction
+                          ? 'border border-[var(--t-border-default)] bg-[var(--t-bg-sunken)] text-[var(--t-text-main)] hover:bg-[var(--t-bg-bright)]'
+                          : 'bg-[var(--t-action-red-bg)] text-white'
+                      }`}
+                    >
+                      نمایش همه اقامتگاه‌ها
+                    </button>
+                  </div>
                 </div>
               ) : (
-                <div className="space-y-3 pb-16 lg:pb-6">
+                <div className="space-y-3 pb-24 lg:pb-16">
                   {villas.map((v) => (
                     <VillaCard
                       key={v.publicId}
@@ -658,8 +729,11 @@ export default function HomePage() {
                       guests={params.guests}
                       showBaitPrice={params.sortMode === 'bait_trap'}
                       isSelected={selectedVillaId === v.publicId}
+                      isCompared={compare.compareIdSet.has(v.publicId)}
+                      compareDisabled={compare.isFull}
                       onHover={setSelectedVillaId}
                       onOpenDossier={handleOpenDossier}
+                      onToggleCompare={compare.toggleVilla}
                     />
                   ))}
 
@@ -684,8 +758,11 @@ export default function HomePage() {
                           nights={params.nights}
                           guests={params.guests}
                           isSelected={selectedVillaId === v.publicId}
+                          isCompared={compare.compareIdSet.has(v.publicId)}
+                          compareDisabled={compare.isFull}
                           onHover={setSelectedVillaId}
                           onOpenDossier={handleOpenDossier}
+                          onToggleCompare={compare.toggleVilla}
                         />
                       ))}
                     </section>
@@ -704,6 +781,7 @@ export default function HomePage() {
                 subregionStats={subregionStats}
                 selectedVillaId={selectedVillaId}
                 subregion={params.subregion}
+                maxBudgetToman={params.maxBudgetToman}
                 isNight={isNight}
                 isExpanded={mapExpanded}
                 onToggleExpand={() => setMapExpanded((e) => !e)}
@@ -711,6 +789,8 @@ export default function HomePage() {
                 onHoverVilla={setSelectedVillaId}
                 onSelectSubregion={handlePickSubregion}
                 onApplyBboxFilter={(bbox) => updateParams({ bbox })}
+                onApplyBudget={(maxBudgetToman) => updateParams({ maxBudgetToman })}
+                onBottomOverlayChange={setMapHasBottomOverlay}
                 hasActiveBbox={Boolean(params.bbox)}
               />
             </aside>
@@ -766,8 +846,39 @@ export default function HomePage() {
       <VillaDossierDrawer
         villa={dossierVilla}
         params={params}
+        isCompared={dossierVilla ? compare.compareIdSet.has(dossierVilla.publicId) : false}
+        compareDisabled={compare.isFull}
+        onToggleCompare={compare.toggleVilla}
         onUpdateParams={updateParams}
         onClose={() => setDossierVillaId(null)}
+      />
+
+      {/* Mobile Mutual Exclusion: previewVilla > BudgetSlider > CompareFloatingBar */}
+      <CompareFloatingBar
+        villas={compare.comparedVillas}
+        hiddenOnMobile={
+          Boolean(dossierVilla) ||
+          compare.isModalOpen ||
+          (screen === 'results' && mobilePane === 'map' && mapHasBottomOverlay)
+        }
+        onOpenModal={() => compare.setIsModalOpen(true)}
+        onRemove={compare.removeVilla}
+        onClear={compare.clearAll}
+      />
+
+      <CompareVillasModal
+        open={compare.isModalOpen}
+        villas={compare.comparedVillas}
+        nights={params.nights}
+        guests={params.guests}
+        jalaliRangeLabel={resolvedDates?.jalaliRangeLabel}
+        loading={compare.loadingMissing}
+        onRemove={compare.removeVilla}
+        onOpenDossier={(villa) => {
+          compare.setIsModalOpen(false);
+          handleOpenDossier(villa);
+        }}
+        onClose={() => compare.setIsModalOpen(false)}
       />
     </div>
   );

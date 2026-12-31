@@ -154,4 +154,69 @@ describe('TorobVilla HTTP Contract (E2E)', () => {
     await request(app.getHttpServer()).get('/api/v1/villas/%25ZZ').expect(404);
     await request(app.getHttpServer()).get('/api/v1/geo/villas/%25ZZ/intersection').expect(404);
   });
+
+  it('serves LRU-cached 35-day all-in calendar-matrix, clamped date-shifts, and non-duplicate evidence search', async () => {
+    const matrixFirst = await request(app.getHttpServer())
+      .post('/api/v1/villas/calendar-matrix')
+      .send({
+        guests: 6,
+        adults: 4,
+        childrenUnder5: 2,
+        nights: 2,
+        isWeekend: true,
+        pattern: 'any',
+      })
+      .expect(200);
+
+    expect(matrixFirst.body.data.cacheHit).toBe(false);
+    expect(matrixFirst.body.data.days.length).toBeGreaterThanOrEqual(28);
+    expect(matrixFirst.body.data.flexibleWindows.length).toBeGreaterThanOrEqual(1);
+
+    const matrixSecond = await request(app.getHttpServer())
+      .post('/api/v1/villas/calendar-matrix')
+      .send({
+        guests: 6,
+        adults: 4,
+        childrenUnder5: 2,
+        nights: 2,
+        isWeekend: true,
+        pattern: 'any',
+      })
+      .expect(200);
+    expect(matrixSecond.body.data.cacheHit).toBe(true);
+
+    // Date-shifts on first catalog villa must never suggest dates before today
+    const search = await request(app.getHttpServer())
+      .post('/api/v1/villas/search')
+      .send({
+        guests: 4,
+        nights: 2,
+        isWeekend: true,
+        requireSignal4g: true,
+        evidenceTerms: ['برق و فشار آب پایدار'],
+      })
+      .expect(200);
+
+    expect(search.body.data.villas.length).toBeGreaterThan(0);
+    const hasHighlight = search.body.data.villas.some(
+      (v: { evidenceHighlight?: { quote?: string } | null }) => Boolean(v.evidenceHighlight?.quote),
+    );
+    expect(hasHighlight).toBe(true);
+
+    const topId = encodeURIComponent(search.body.data.villas[0].publicId);
+    const shifts = await request(app.getHttpServer())
+      .get(`/api/v1/villas/${topId}/date-shifts?guests=4&nights=2&isWeekend=true`)
+      .expect(200);
+    expect(shifts.body.data.publicId).toBe(search.body.data.villas[0].publicId);
+    expect(Array.isArray(shifts.body.data.alternatives)).toBe(true);
+
+    // Intent compiler must deduplicate structural guards against evidenceTerms
+    const intent = await request(app.getHttpServer())
+      .post('/api/v1/intent/compile')
+      .send({ query: '۴ نفر بدون پله با فشار آب خوب در کردان' })
+      .expect(200);
+    expect(intent.body.data.requireNoStairs).toBe(true);
+    expect(intent.body.data.evidenceTerms).toContain('برق و فشار آب پایدار');
+    expect(intent.body.data.evidenceTerms).not.toContain('همکف بدون پله');
+  });
 });

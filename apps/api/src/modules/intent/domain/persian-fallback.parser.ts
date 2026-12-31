@@ -1,5 +1,6 @@
 import { addDaysIso, resolveStayDateWindow } from '#modules/catalog/domain/calendar-date.util.js';
 import type { PropertyType, StayDayType } from '#modules/catalog/domain/catalog.types.js';
+import { extractNonDuplicateEvidenceTerms } from '#modules/catalog/domain/evidence-matcher.js';
 
 export interface IntentChip {
   key: string;
@@ -22,6 +23,7 @@ export interface CompiledSearchIntent {
   propertyType?: PropertyType;
   vibe?: string;
   amenities: string[];
+  evidenceTerms: string[];
   requireVerifiedWarmPool: boolean;
   requireAsphaltRoad: boolean;
   requireSignal4g: boolean;
@@ -180,6 +182,9 @@ export function buildIntentChips(
       chips.push({ key: `amenity:${a}`, label: AMENITY_LABELS_FA[a], kind: 'soft' });
     }
   }
+  for (const term of intent.evidenceTerms) {
+    chips.push({ key: `evidence:${term}`, label: `شاهد نظر: ${term}`, kind: 'guard' });
+  }
   return chips;
 }
 
@@ -324,6 +329,13 @@ export function parsePersianIntentFallback(rawQuery: string): CompiledSearchInte
   const bedroomMatch = /(?:حداقل\s*)?(\d{1,2})\s*(?:اتاق\s*)?خواب(?:ه)?/.exec(q);
   const minBedrooms = bedroomMatch ? Math.min(10, Math.max(1, Number(bedroomMatch[1]))) : undefined;
 
+  const evidenceTerms = extractNonDuplicateEvidenceTerms(q, {
+    requireVerifiedWarmPool,
+    requireAsphaltRoad,
+    requireSignal4g,
+    requireNoStairs,
+  });
+
   const core: Omit<CompiledSearchIntent, 'detectedChips' | 'advisorNote'> = {
     rawQuery,
     guests,
@@ -339,6 +351,7 @@ export function parsePersianIntentFallback(rawQuery: string): CompiledSearchInte
     propertyType,
     vibe,
     amenities,
+    evidenceTerms,
     requireVerifiedWarmPool,
     requireAsphaltRoad,
     requireSignal4g,

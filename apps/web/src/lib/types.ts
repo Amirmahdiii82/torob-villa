@@ -7,6 +7,71 @@ export type CancellationTier = 'flexible' | 'moderate' | 'strict';
 export type DoubleBookingRiskLevel = 'none' | 'watch' | 'high';
 export type DataOrigin = 'verified_live_match' | 'market_calibrated_sample';
 export type CalendarDayKind = 'weekday' | 'weekend' | 'peak';
+export type CalendarPriceTier = 'cheap' | 'mid' | 'peak' | 'neutral';
+export type FlexibleDatePattern = 'any' | 'weekday' | 'weekend';
+
+export interface CalendarDayPrice {
+  date: string;
+  dayKind: CalendarDayKind;
+  minNightAllInToman: number | null;
+  availableCount: number;
+  tier: CalendarPriceTier;
+  hasLastMinuteDeal: boolean;
+}
+
+export interface FlexibleWindowOption {
+  checkIn: string;
+  checkOut: string;
+  nights: number;
+  dayType: StayDayType;
+  jalaliRangeLabel: string;
+  minTotalToman: number;
+  perNightAllInToman: number;
+  availableVillasCount: number;
+  savingVsWeekendPct: number;
+  savingVsWeekendToman: number;
+}
+
+export interface CalendarMatrixResponse {
+  nights: number;
+  hasMeaningfulSpread: boolean;
+  spreadPct: number;
+  days: CalendarDayPrice[];
+  flexibleWindows: FlexibleWindowOption[];
+  cacheHit: boolean;
+}
+
+export interface DateShiftOption {
+  offsetDays: number;
+  checkIn: string;
+  checkOut: string;
+  nights: number;
+  dayType: StayDayType;
+  jalaliRangeLabel: string;
+  realTotalToman: number;
+  winningPlatform: PlatformId;
+  savingToman: number;
+  savingPct: number;
+  solvesUnavailability: boolean;
+}
+
+export interface VillaDateShiftsResponse {
+  publicId: string;
+  currentCheckIn: string;
+  currentCheckOut: string;
+  currentTotalToman: number;
+  currentAvailable: boolean;
+  bestShift: DateShiftOption | null;
+  alternatives: DateShiftOption[];
+}
+
+export interface EvidenceHighlight {
+  quote: string;
+  source: 'review' | 'home_truth';
+  platform?: PlatformId;
+  ageDays?: number;
+  matchedTerms: string[];
+}
 
 export interface ClaimQuote {
   quote: string;
@@ -133,6 +198,7 @@ export interface RankedVilla {
   tradeoffNote: string | null;
   hasBaseCapacitySpread: boolean;
   relaxReason?: string;
+  evidenceHighlight?: EvidenceHighlight | null;
 }
 
 export interface SubregionStat {
@@ -166,6 +232,7 @@ export interface VillaSearchParams {
   propertyType?: PropertyType;
   vibe?: string;
   amenities?: string[];
+  evidenceTerms?: string[];
 }
 
 export interface ResolvedDatesInfo {
@@ -205,6 +272,7 @@ export interface CompiledIntentResponse {
   propertyType?: PropertyType;
   vibe?: string;
   amenities: string[];
+  evidenceTerms?: string[];
   requireVerifiedWarmPool: boolean;
   requireAsphaltRoad: boolean;
   requireSignal4g: boolean;

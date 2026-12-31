@@ -40,7 +40,7 @@ const AMENITY_OPTIONS: ReadonlyArray<{ key: string; label: string }> = [
 ];
 
 const SPECIAL_GUARDS: ReadonlyArray<{
-  key: 'onlyVerifiedSafe' | 'requireAsphaltRoad' | 'requireNoStairs';
+  key: 'onlyVerifiedSafe' | 'requireAsphaltRoad' | 'requireSignal4g' | 'requireNoStairs';
   label: string;
   desc: string;
 }> = [
@@ -53,6 +53,11 @@ const SPECIAL_GUARDS: ReadonlyArray<{
     key: 'requireAsphaltRoad',
     label: 'مسیر آسفالت تا پارکینگ',
     desc: 'بدون کوچه خاکی در مسیر دسترسی',
+  },
+  {
+    key: 'requireSignal4g',
+    label: 'آنتن ۴G و اینترنت پایدار',
+    desc: 'مناسب دورکاری و جلسه آنلاین با تایید مهمانان قبلی',
   },
   {
     key: 'requireNoStairs',
@@ -95,9 +100,17 @@ export function MoreFiltersModal({
         if (e.target === dialogRef.current) onClose();
       }}
       aria-label="فیلترهای پیشرفته اقامتگاه"
-      className="m-auto w-[calc(100%-2rem)] max-w-xl max-h-[85vh] rounded-2xl bg-[var(--t-bg-fog)] text-[var(--t-text-main)] border border-[var(--t-border-default)] p-0 backdrop:bg-black/45 overflow-hidden"
+      className="m-0 mt-auto sm:m-auto w-full sm:w-[calc(100%-2rem)] max-w-xl max-h-[88vh] sm:max-h-[85vh] rounded-t-3xl sm:rounded-2xl bg-[var(--t-bg-fog)] text-[var(--t-text-main)] border border-[var(--t-border-default)] p-0 backdrop:bg-black/45 overflow-hidden"
     >
-      <div className="flex flex-col max-h-[85vh]">
+      <div className="flex flex-col max-h-[88vh] sm:max-h-[85vh]">
+        {/* Mobile Bottom Sheet Grab Handle */}
+        <div className="sm:hidden flex justify-center pt-2.5 pb-0.5">
+          <span
+            className="w-10 h-1 rounded-full bg-[var(--t-border-strong)]/70"
+            aria-hidden="true"
+          />
+        </div>
+
         {/* Header */}
         <div className="px-5 py-4 border-b border-[var(--t-border-divider)] flex items-center justify-between gap-3">
           <h2 className="text-base font-extrabold m-0">فیلترهای بیشتر</h2>
@@ -196,9 +209,7 @@ export function MoreFiltersModal({
 
           {/* 4. Booking & Access Conditions */}
           <section className="space-y-2.5 pt-4 border-t border-[var(--t-border-divider)]">
-            <h3 className="text-xs font-bold text-[var(--t-text-sec)] m-0">
-              شرایط رزرو و دسترسی
-            </h3>
+            <h3 className="text-xs font-bold text-[var(--t-text-sec)] m-0">شرایط رزرو و دسترسی</h3>
             <div className="space-y-2">
               {SPECIAL_GUARDS.map((guard) => {
                 const active = params[guard.key];
@@ -237,19 +248,19 @@ export function MoreFiltersModal({
           </section>
         </div>
 
-        {/* Sticky Footer */}
+        {/* Sticky Footer (44px+ Thumb Zone on mobile) */}
         <div className="px-5 py-3.5 border-t border-[var(--t-border-divider)] bg-[var(--t-bg-sunken)] flex items-center justify-between gap-3">
           <button
             type="button"
             onClick={onResetAdvanced}
-            className="cursor-pointer text-xs font-semibold text-[var(--t-text-sec)] hover:text-[var(--t-text-main)]"
+            className="cursor-pointer min-h-[44px] px-2 text-xs font-semibold text-[var(--t-text-sec)] hover:text-[var(--t-text-main)]"
           >
             پاک کردن فیلترها
           </button>
           <button
             type="button"
             onClick={onClose}
-            className="cursor-pointer h-10 px-5 rounded-xl bg-[var(--t-action-red-bg)] hover:bg-[var(--t-action-red-bg-hover)] active:scale-[0.97] text-white text-xs font-bold transition-[background-color,transform] duration-150 tabular-fa"
+            className="cursor-pointer min-h-[44px] px-5 rounded-xl bg-[var(--t-action-red-bg)] hover:bg-[var(--t-action-red-bg-hover)] active:scale-[0.97] text-white text-xs font-bold transition-[background-color,transform] duration-150 tabular-fa"
           >
             نمایش {toFaDigits(matchedCount)} اقامتگاه
           </button>

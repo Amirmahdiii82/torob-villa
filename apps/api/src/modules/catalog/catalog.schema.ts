@@ -8,8 +8,14 @@ export const villaSearchRequestSchema = z
     nights: z.number().int().min(1).max(14).default(2),
     isWeekend: z.boolean().default(true),
     dayType: z.enum(['weekday', 'weekend', 'mixed', 'peak']).optional(),
-    checkIn: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
-    checkOut: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+    checkIn: z
+      .string()
+      .regex(/^\d{4}-\d{2}-\d{2}$/)
+      .optional(),
+    checkOut: z
+      .string()
+      .regex(/^\d{4}-\d{2}-\d{2}$/)
+      .optional(),
     weekdayNights: z.number().int().min(0).max(14).optional(),
     weekendNights: z.number().int().min(0).max(14).optional(),
     peakNights: z.number().int().min(0).max(14).optional(),
@@ -28,7 +34,16 @@ export const villaSearchRequestSchema = z
     propertyType: z.enum(['villa', 'cabin', 'duplex', 'garden_villa']).optional(),
     vibe: z.string().min(1).max(30).optional(),
     amenities: z.array(z.string().min(1).max(30)).max(10).optional(),
+    evidenceTerms: z.array(z.string().min(1).max(40)).max(6).optional(),
   })
   .strict();
 
 export type VillaSearchRequestBody = z.infer<typeof villaSearchRequestSchema>;
+
+export const calendarMatrixRequestSchema = villaSearchRequestSchema
+  .extend({
+    pattern: z.enum(['any', 'weekday', 'weekend']).default('any'),
+  })
+  .strict();
+
+export type CalendarMatrixRequestBody = z.infer<typeof calendarMatrixRequestSchema>;

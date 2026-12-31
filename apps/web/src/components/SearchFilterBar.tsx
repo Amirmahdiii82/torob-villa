@@ -148,6 +148,10 @@ export function SearchFilterBar({
     else if (chipKey.startsWith('amenity:')) {
       const target = chipKey.replace('amenity:', '');
       onUpdateParams({ amenities: (params.amenities ?? []).filter((a) => a !== target) });
+    } else if (chipKey.startsWith('evidence:')) {
+      const target = chipKey.replace('evidence:', '');
+      const next = (params.evidenceTerms ?? []).filter((t) => t !== target);
+      onUpdateParams({ evidenceTerms: next.length > 0 ? next : undefined });
     }
   };
 
@@ -164,6 +168,7 @@ export function SearchFilterBar({
     params.onlyInstantBook ||
     params.onlyVerifiedSafe ||
     (params.amenities && params.amenities.length > 0) ||
+    (params.evidenceTerms && params.evidenceTerms.length > 0) ||
     params.sortMode !== 'smart' ||
     (params.childrenUnder5 ?? 0) > 0 ||
     params.guests !== 4 ||
@@ -218,8 +223,22 @@ export function SearchFilterBar({
               {stayOpen && (
                 <div
                   style={{ boxShadow: 'var(--t-shadow-lg)' }}
-                  className="absolute top-full mt-2 start-0 z-40 w-[348px] max-h-[82vh] overflow-y-auto rounded-2xl bg-[var(--t-bg-fog)] border border-[var(--t-border-default)] p-4 space-y-4 text-xs tabular-fa"
+                  className="fixed inset-x-3 bottom-3 sm:inset-auto sm:absolute sm:top-full sm:mt-2 sm:start-0 z-50 sm:w-[372px] max-h-[82vh] overflow-y-auto rounded-2xl bg-[var(--t-bg-fog)] border border-[var(--t-border-default)] p-4 space-y-4 text-xs tabular-fa"
                 >
+                  <div className="sm:hidden flex items-center justify-between pb-1">
+                    <span className="text-xs font-extrabold text-[var(--t-text-main)]">
+                      تاریخ، نفرات و بودجه
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setStayOpen(false)}
+                      aria-label="بستن"
+                      className="cursor-pointer w-8 h-8 rounded-xl bg-[var(--t-bg-sunken)] flex items-center justify-center"
+                    >
+                      <X className="w-4 h-4" aria-hidden="true" />
+                    </button>
+                  </div>
+
                   <div className="space-y-1.5">
                     <span className="text-[var(--t-text-sec)] font-medium block">
                       تاریخ ورود و خروج (تقویم شمسی)
@@ -227,7 +246,11 @@ export function SearchFilterBar({
                     <JalaliDateRangePicker
                       checkIn={activeCheckIn}
                       checkOut={activeCheckOut}
-                      onSelectRange={(next) => onUpdateParams(next)}
+                      params={params}
+                      onSelectRange={(next, shouldClose) => {
+                        onUpdateParams(next);
+                        if (shouldClose) setStayOpen(false);
+                      }}
                     />
                   </div>
 

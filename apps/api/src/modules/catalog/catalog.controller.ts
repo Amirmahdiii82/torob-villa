@@ -7,6 +7,8 @@ import {
   resolveStayDateWindow,
 } from '#modules/catalog/domain/calendar-date.util.js';
 import {
+  calendarMatrixRequestSchema,
+  type CalendarMatrixRequestBody,
   villaSearchRequestSchema,
   type VillaSearchRequestBody,
 } from '#modules/catalog/catalog.schema.js';
@@ -24,6 +26,7 @@ import {
   rankCanonicalVillasWithNearMatches,
 } from '#modules/catalog/domain/villa-ranker.js';
 import { LiveQuoteAggregatorService } from '#modules/catalog/providers/live-quote-aggregator.service.js';
+import { CatalogCalendarService } from '#modules/catalog/services/catalog-calendar.service.js';
 import { CatalogStoreService } from '#modules/catalog/services/catalog-store.service.js';
 import {
   buildVillaFeatureCollection,
@@ -92,7 +95,9 @@ function sanitizeVillaForPublic(
   };
 }
 
-function parseStayCriteriaFromQuery(query: Record<string, string | undefined>): VillaSearchCriteria {
+function parseStayCriteriaFromQuery(
+  query: Record<string, string | undefined>,
+): VillaSearchCriteria {
   const guests = Math.min(20, Math.max(1, Number(query.guests) || 4));
   const adults = query.adults ? Math.min(20, Math.max(1, Number(query.adults) || 4)) : undefined;
   const childrenUnder5 = Math.min(10, Math.max(0, Number(query.childrenUnder5) || 0));
@@ -133,6 +138,7 @@ export class CatalogController {
   constructor(
     private readonly store: CatalogStoreService,
     private readonly liveQuotesAggregator: LiveQuoteAggregatorService,
+    private readonly calendarService: CatalogCalendarService,
   ) {}
 
   @Post('search')
@@ -191,9 +197,36 @@ export class CatalogController {
     };
   }
 
+  @Post('calendar-matrix')
+  @HttpCode(HttpStatus.OK)
+  calendarMatrix(
+    @Body(new ZodValidationPipe(calendarMatrixRequestSchema)) body: CalendarMatrixRequestBody,
+  ) {
+    const { pattern, ...criteria } = body;
+    return this.calendarService.getCalendarMatrix(criteria, pattern);
+  }
+
   @Get('metrics/pipeline')
   pipelineMetrics() {
     return this.store.getPipelineSummary();
+  }
+
+  @Get(':publicId/date-shifts')
+  dateShifts(
+    @Param('publicId') publicId: string,
+    @Query() query: Record<string, string | undefined>,
+  ) {
+    const villa = this.store.findByPublicId(publicId);
+    if (!villa) {
+      throw new AppHttpException(
+        HttpStatus.NOT_FOUND,
+        ErrorCode.VillaNotFound,
+        `Villa '${publicId}' was not found`,
+      );
+    }
+
+    const criteria = parseStayCriteriaFromQuery(query);
+    return this.calendarService.getVillaDateShifts(villa, criteria);
   }
 
   @Get(':publicId/live-quotes')
@@ -226,10 +259,7 @@ export class CatalogController {
   }
 
   @Get(':publicId')
-  getOne(
-    @Param('publicId') publicId: string,
-    @Query() query: Record<string, string | undefined>,
-  ) {
+  getOne(@Param('publicId') publicId: string, @Query() query: Record<string, string | undefined>) {
     const villa = this.store.findByPublicId(publicId);
     if (!villa) {
       throw new AppHttpException(
@@ -242,8 +272,7 @@ export class CatalogController {
     const criteria = parseStayCriteriaFromQuery(query);
     const maxAllowedGuests = Math.max(...villa.offers.map((o) => o.maxCapacity));
     const requestedChildren = criteria.childrenUnder5 ?? 0;
-    const requestedAdults =
-      criteria.adults ?? Math.max(1, criteria.guests - requestedChildren);
+    const requestedAdults = criteria.adults ?? Math.max(1, criteria.guests - requestedChildren);
     const requestedTotal = requestedAdults + requestedChildren;
     const capacityExceeded = requestedTotal > maxAllowedGuests;
 

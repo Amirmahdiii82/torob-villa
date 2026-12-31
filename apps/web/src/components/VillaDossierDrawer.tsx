@@ -2,8 +2,10 @@
 
 import {
   AlertTriangle,
+  CalendarClock,
   Check,
   CheckCircle2,
+  ChevronDown,
   ChevronLeft,
   ChevronRight,
   Clock,
@@ -18,7 +20,7 @@ import {
 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 
-import { buildClickoutUrl, fetchVillaLiveQuotes } from '@/lib/api-client';
+import { buildClickoutUrl, fetchVillaDateShifts, fetchVillaLiveQuotes } from '@/lib/api-client';
 import {
   CANCELLATION_LABEL,
   formatComplaintWindow,
@@ -41,12 +43,16 @@ import type {
   LiveQuoteResult,
   RankedVilla,
   StayDayType,
+  VillaDateShiftsResponse,
   VillaSearchParams,
 } from '@/lib/types';
 
 interface VillaDossierDrawerProps {
   villa: RankedVilla | null;
   params: VillaSearchParams;
+  isCompared?: boolean;
+  compareDisabled?: boolean;
+  onToggleCompare?: (villa: RankedVilla) => void;
   onUpdateParams: (patch: Partial<VillaSearchParams>) => void;
   onClose: () => void;
 }
@@ -88,6 +94,9 @@ const FALLBACK_SVG =
 export function VillaDossierDrawer({
   villa,
   params,
+  isCompared = false,
+  compareDisabled = false,
+  onToggleCompare,
   onUpdateParams,
   onClose,
 }: VillaDossierDrawerProps) {
@@ -96,6 +105,11 @@ export function VillaDossierDrawer({
     villaId: string;
     quotes: LiveQuoteResult[];
   }>({ villaId: '', quotes: [] });
+  const [dateShiftState, setDateShiftState] = useState<{
+    key: string;
+    data: VillaDateShiftsResponse | null;
+  }>({ key: '', data: null });
+  const [expandedBreakdownId, setExpandedBreakdownId] = useState<string | null>(null);
   const [copiedShare, setCopiedShare] = useState(false);
   const [photoState, setPhotoState] = useState<{ villaId: string; idx: number }>({
     villaId: '',
@@ -107,11 +121,15 @@ export function VillaDossierDrawer({
   const totalGuests = adults + childrenUnder5;
   const activeDayType: StayDayType = params.dayType ?? (params.isWeekend ? 'weekend' : 'weekday');
   const defaultWknd = getDefaultUpcomingWeekend();
-  const activeCheckIn = params.checkIn ?? villa?.winningOffer.pricing.checkIn ?? defaultWknd.checkIn;
+  const activeCheckIn =
+    params.checkIn ?? villa?.winningOffer.pricing.checkIn ?? defaultWknd.checkIn;
   const activeCheckOut =
-    params.checkOut ?? villa?.winningOffer.pricing.checkOut ?? addDaysIso(activeCheckIn, params.nights);
+    params.checkOut ??
+    villa?.winningOffer.pricing.checkOut ??
+    addDaysIso(activeCheckIn, params.nights);
   const activeRangeLabel =
-    villa?.winningOffer.pricing.jalaliRangeLabel ?? formatJalaliRangeFa(activeCheckIn, activeCheckOut);
+    villa?.winningOffer.pricing.jalaliRangeLabel ??
+    formatJalaliRangeFa(activeCheckIn, activeCheckOut);
   const quickPresets = buildQuickDatePresets();
 
   useEffect(() => {
@@ -160,6 +178,56 @@ export function VillaDossierDrawer({
   const liveByOfferId = new Map(liveQuotes.map((q) => [q.platformOfferId, q]));
   const freshestSec =
     liveQuotes.length > 0 ? Math.min(...liveQuotes.map((q) => q.freshnessSec)) : null;
+
+  const shiftRequestKey = villa
+    ? `${villa.publicId}:${activeCheckIn}:${activeCheckOut}:${totalGuests}:${childrenUnder5}`
+    : '';
+
+  useEffect(() => {
+    if (!villa) return;
+    const controller = new AbortController();
+    void fetchVillaDateShifts(
+      villa.publicId,
+      {
+        guests: totalGuests,
+        adults,
+        childrenUnder5,
+        nights: params.nights,
+        isWeekend: params.isWeekend,
+        dayType: activeDayType,
+        checkIn: activeCheckIn,
+        checkOut: activeCheckOut,
+      },
+      controller.signal,
+    )
+      .then((data) => {
+        if (!controller.signal.aborted) {
+          setDateShiftState({ key: shiftRequestKey, data });
+        }
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) {
+          setDateShiftState({ key: shiftRequestKey, data: null });
+        }
+      });
+
+    return () => controller.abort();
+  }, [
+    villa,
+    shiftRequestKey,
+    totalGuests,
+    adults,
+    childrenUnder5,
+    params.nights,
+    params.isWeekend,
+    activeDayType,
+    activeCheckIn,
+    activeCheckOut,
+  ]);
+
+  const activeDateShifts =
+    villa && dateShiftState.key === shiftRequestKey ? dateShiftState.data : null;
+  const bestShift = activeDateShifts?.bestShift ?? null;
 
   const handleAdjustGuests = (nextAdults: number, nextChildren: number) => {
     const safeAdults = Math.min(20, Math.max(1, nextAdults));
@@ -221,10 +289,10 @@ export function VillaDossierDrawer({
         if (e.target === dialogRef.current) onClose();
       }}
       aria-label="جزئیات و مقایسه قیمت ویلا"
-      className="m-0 ms-auto h-full max-h-none w-full max-w-2xl bg-[var(--t-bg-fog)] text-[var(--t-text-main)] border-0 border-s border-[var(--t-border-default)] p-0 backdrop:bg-black/50 overflow-y-auto"
+      className="m-0 mt-auto sm:mt-0 sm:ms-auto h-[92vh] sm:h-full max-h-none w-full max-w-2xl rounded-t-3xl sm:rounded-none bg-[var(--t-bg-fog)] text-[var(--t-text-main)] border-0 sm:border-s border-[var(--t-border-default)] p-0 backdrop:bg-black/50 overflow-y-auto"
     >
       {villa && (
-        <div className="pb-10">
+        <div className="pb-24 sm:pb-10">
           {/* Full-Bleed Hero Gallery */}
           <div className="relative w-full aspect-[16/10] bg-[var(--t-bg-bright)] overflow-hidden">
             <img
@@ -254,6 +322,26 @@ export function VillaDossierDrawer({
               </div>
 
               <div className="flex items-center gap-2">
+                {onToggleCompare && (
+                  <button
+                    type="button"
+                    disabled={!isCompared && compareDisabled}
+                    onClick={() => onToggleCompare(villa)}
+                    aria-pressed={isCompared}
+                    className={`cursor-pointer h-9 px-3 rounded-xl text-xs font-semibold inline-flex items-center gap-1.5 transition-colors disabled:opacity-45 ${
+                      isCompared
+                        ? 'bg-[var(--t-action-red-bg)] text-white'
+                        : 'bg-zinc-950/75 hover:bg-zinc-950/90 text-white'
+                    }`}
+                  >
+                    {isCompared ? (
+                      <Check className="w-3.5 h-3.5" aria-hidden="true" />
+                    ) : (
+                      <Scale className="w-3.5 h-3.5" aria-hidden="true" />
+                    )}
+                    <span>{isCompared ? 'در مقایسه' : 'مقایسه'}</span>
+                  </button>
+                )}
                 <button
                   type="button"
                   onClick={() => void handleShareForGroup()}
@@ -322,11 +410,7 @@ export function VillaDossierDrawer({
                         : 'border-transparent opacity-65 hover:opacity-100'
                     }`}
                   >
-                    <img
-                      src={url}
-                      alt=""
-                      className="w-full h-full object-cover"
-                    />
+                    <img src={url} alt="" className="w-full h-full object-cover" />
                   </button>
                 );
               })}
@@ -435,6 +519,47 @@ export function VillaDossierDrawer({
                 <ExternalLink className="w-4 h-4" aria-hidden="true" />
               </a>
             </div>
+
+            {/* Whisper-quiet Conditional Date-Shift Arbitrage Strip (only when >=10% / >=1M saved or resolves unavailability) */}
+            {bestShift && (
+              <div className="px-3.5 py-2.5 rounded-xl bg-[var(--t-status-positive-bg)]/75 border border-[var(--t-status-positive-text)]/20 flex flex-wrap items-center justify-between gap-2.5 text-xs tabular-fa">
+                <div className="flex items-center gap-2 min-w-0 text-[var(--t-status-positive-text)]">
+                  <CalendarClock className="w-4 h-4 shrink-0" aria-hidden="true" />
+                  <span className="leading-relaxed">
+                    {bestShift.solvesUnavailability ? (
+                      <>
+                        در تاریخ فعلی تکمیل است؛ با{' '}
+                        <strong>{toFaDigits(Math.abs(bestShift.offsetDays))} روز</strong> جابه‌جایی (
+                        <strong>{bestShift.jalaliRangeLabel}</strong>) با قیمت{' '}
+                        <strong>{formatMillionLabel(bestShift.realTotalToman)}</strong> آزاد است.
+                      </>
+                    ) : (
+                      <>
+                        با <strong>{toFaDigits(Math.abs(bestShift.offsetDays))} روز</strong>{' '}
+                        جابه‌جایی (<strong>{bestShift.jalaliRangeLabel}</strong>)، همین ویلا{' '}
+                        <strong>{formatMillionLabel(bestShift.savingToman)}</strong> (
+                        {toFaDigits(bestShift.savingPct)}٪) ارزان‌تر است.
+                      </>
+                    )}
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() =>
+                    onUpdateParams({
+                      checkIn: bestShift.checkIn,
+                      checkOut: bestShift.checkOut,
+                      nights: bestShift.nights,
+                      dayType: bestShift.dayType,
+                      isWeekend: bestShift.dayType !== 'weekday',
+                    })
+                  }
+                  className="cursor-pointer h-8 px-3 rounded-lg bg-[var(--t-bg-fog)] border border-[var(--t-status-positive-text)]/30 text-[var(--t-status-positive-text)] hover:bg-[var(--t-status-positive-text)] hover:text-white text-[11px] font-bold transition-colors shrink-0"
+                >
+                  اعمال این تاریخ
+                </button>
+              </div>
+            )}
 
             {/* Inline Stay Adjuster (hairline-separated, no nested box) */}
             <div className="py-3 border-y border-[var(--t-border-divider)] flex flex-wrap items-center justify-between gap-3 text-xs tabular-fa">
@@ -554,8 +679,8 @@ export function VillaDossierDrawer({
                     <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
                     <span>
                       حداکثر ظرفیت مجاز این اقامتگاه{' '}
-                      <strong>{toFaDigits(villa.maxAllowedGuests)} نفر</strong> است؛ قیمت‌های زیر
-                      بر اساس حداکثر ظرفیت مجاز محاسبه شده‌اند.
+                      <strong>{toFaDigits(villa.maxAllowedGuests)} نفر</strong> است؛ قیمت‌های زیر بر
+                      اساس حداکثر ظرفیت مجاز محاسبه شده‌اند.
                     </span>
                   </div>
                 )}
@@ -724,7 +849,86 @@ export function VillaDossierDrawer({
                               <span>{formatFreshnessLabel(live.freshnessSec)}</span>
                             </>
                           )}
+                          <span>·</span>
+                          <button
+                            type="button"
+                            aria-expanded={expandedBreakdownId === o.platformOfferId}
+                            onClick={() =>
+                              setExpandedBreakdownId((prev) =>
+                                prev === o.platformOfferId ? null : o.platformOfferId,
+                              )
+                            }
+                            className="cursor-pointer inline-flex items-center gap-0.5 font-semibold text-[var(--t-text-sec)] hover:text-[var(--t-text-main)]"
+                          >
+                            <span>جزئیات محاسبه</span>
+                            <ChevronDown
+                              className={`w-3 h-3 transition-transform ${
+                                expandedBreakdownId === o.platformOfferId ? 'rotate-180' : ''
+                              }`}
+                              aria-hidden="true"
+                            />
+                          </button>
                         </div>
+
+                        {/* Baymard Transparent Price Breakdown Accordion */}
+                        {expandedBreakdownId === o.platformOfferId && (
+                          <div className="mt-2 p-2.5 rounded-xl bg-[var(--t-bg-sunken)] border border-[var(--t-border-divider)] space-y-1 text-[11px]">
+                            <div className="flex justify-between gap-2 text-[var(--t-text-sec)]">
+                              <span>
+                                اقامت {toFaDigits(params.nights)} شب (ظرفیت پایه{' '}
+                                {toFaDigits(o.baseCapacity)} نفر)
+                              </span>
+                              <span className="font-semibold text-[var(--t-text-main)]">
+                                {formatToman(o.pricing.staySubtotalToman)} تومان
+                              </span>
+                            </div>
+                            {o.pricing.lastMinuteDiscountToman > 0 && (
+                              <div className="flex justify-between gap-2 text-[var(--t-status-positive-text)]">
+                                <span>تخفیف لحظه‌آخری این تاریخ</span>
+                                <span className="font-semibold">
+                                  − {formatToman(o.pricing.lastMinuteDiscountToman)} تومان
+                                </span>
+                              </div>
+                            )}
+                            {o.pricing.multiNightDiscountToman > 0 && (
+                              <div className="flex justify-between gap-2 text-[var(--t-status-positive-text)]">
+                                <span>تخفیف اقامت چندشبه</span>
+                                <span className="font-semibold">
+                                  − {formatToman(o.pricing.multiNightDiscountToman)} تومان
+                                </span>
+                              </div>
+                            )}
+                            <div className="flex justify-between gap-2 text-[var(--t-text-sec)]">
+                              <span>
+                                نفر اضافه ({toFaDigits(o.pricing.extraGuestsCount)} نفر
+                                {o.pricing.freeChildrenCount > 0
+                                  ? ` · ${toFaDigits(o.pricing.freeChildrenCount)} کودک رایگان`
+                                  : ''}
+                                )
+                              </span>
+                              <span className="font-semibold text-[var(--t-text-main)]">
+                                {o.pricing.extraGuestCostToman > 0
+                                  ? `+ ${formatToman(o.pricing.extraGuestCostToman)} تومان`
+                                  : '۰ تومان'}
+                              </span>
+                            </div>
+                            <div className="flex justify-between gap-2 text-[var(--t-text-sec)]">
+                              <span>
+                                کارمزد مهمان {PLATFORM_LABEL[o.platform]} (
+                                {toFaDigits(o.guestFeePct)}٪)
+                              </span>
+                              <span className="font-semibold text-[var(--t-text-main)]">
+                                {o.pricing.guestCommissionToman > 0
+                                  ? `+ ${formatToman(o.pricing.guestCommissionToman)} تومان`
+                                  : '۰ تومان'}
+                              </span>
+                            </div>
+                            <div className="pt-1 mt-1 border-t border-[var(--t-border-divider)] flex justify-between gap-2 font-extrabold text-[var(--t-text-main)]">
+                              <span>جمع واقعی پرداختی</span>
+                              <span>{formatToman(o.pricing.realTotalToman)} تومان</span>
+                            </div>
+                          </div>
+                        )}
                       </div>
 
                       <div className="flex items-center gap-3 ms-auto">
@@ -826,8 +1030,7 @@ export function VillaDossierDrawer({
 
                 {unverifiedPillars.length > 0 && (
                   <p className="text-[11px] text-[var(--t-text-muted)] m-0 pt-1">
-                    بدون گزارش کافی در نظرات:{' '}
-                    {unverifiedPillars.map((p) => p.title).join('، ')}.
+                    بدون گزارش کافی در نظرات: {unverifiedPillars.map((p) => p.title).join('، ')}.
                   </p>
                 )}
               </section>
@@ -841,10 +1044,7 @@ export function VillaDossierDrawer({
                 </h3>
                 <ul className="m-0 ps-4 list-disc space-y-1.5 marker:text-[var(--t-text-muted)]">
                   {villa.homeTruths.map((truth) => (
-                    <li
-                      key={truth}
-                      className="text-xs text-[var(--t-text-sec)] leading-relaxed"
-                    >
+                    <li key={truth} className="text-xs text-[var(--t-text-sec)] leading-relaxed">
                       {truth}
                     </li>
                   ))}
@@ -855,6 +1055,32 @@ export function VillaDossierDrawer({
             <p className="text-[11px] text-[var(--t-text-muted)] m-0 pt-3 border-t border-[var(--t-border-divider)]">
               موقعیت روی نقشه تقریبی است؛ آدرس دقیق پس از تایید رزرو در سایت مقصد ارسال می‌شود.
             </p>
+          </div>
+
+          {/* Mobile Sticky Thumb-Zone CTA Bar */}
+          <div className="sm:hidden fixed inset-x-0 bottom-0 z-20 px-4 py-3 bg-[var(--t-bg-fog)]/95 backdrop-blur-md border-t border-[var(--t-border-divider)] flex items-center justify-between gap-3 tabular-fa">
+            <div className="min-w-0">
+              <div className="text-[10px] text-[var(--t-text-sec)]">
+                کمترین قیمت در {PLATFORM_LABEL[villa.winningOffer.platform]}
+              </div>
+              <div className="text-base font-extrabold text-[var(--t-text-main)] leading-tight">
+                {formatToman(villa.winningOffer.pricing.realTotalToman)}{' '}
+                <span className="text-[11px] font-medium text-[var(--t-text-sec)]">تومان</span>
+              </div>
+            </div>
+            <a
+              href={buildClickoutUrl(villa.winningOffer.clickoutPath)}
+              target="_blank"
+              rel="noreferrer"
+              className="min-h-[44px] px-4 rounded-xl bg-[var(--t-action-red-bg)] active:scale-[0.98] text-white text-xs font-bold inline-flex items-center gap-1.5 shrink-0"
+            >
+              <span>
+                {villa.winningOffer.isStaleRiskOffer
+                  ? 'استعلام تقویم'
+                  : `رزرو در ${PLATFORM_LABEL[villa.winningOffer.platform]}`}
+              </span>
+              <ExternalLink className="w-3.5 h-3.5" aria-hidden="true" />
+            </a>
           </div>
         </div>
       )}
