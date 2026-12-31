@@ -6,6 +6,19 @@ from pydantic import BaseModel, Field
 
 PlatformId = Literal["jajiga", "otaghak", "jabama", "shab"]
 ClaimStatus = Literal["verified", "conflict", "contradicted", "unverified"]
+CancellationTier = Literal["flexible", "moderate", "strict"]
+DoubleBookingRiskLevel = Literal["none", "watch", "high"]
+DataOrigin = Literal["verified_live_match", "market_calibrated_sample"]
+CalendarDayKind = Literal["weekday", "weekend", "peak"]
+
+
+class DailyCalendarEntry(BaseModel):
+    date: str
+    price_toman: int
+    available: bool
+    min_stay: int = 1
+    day_kind: CalendarDayKind = "weekday"
+    last_minute_discount_pct: float = 0.0
 
 
 class ReviewItem(BaseModel):
@@ -22,12 +35,23 @@ class NormalizedOffer(BaseModel):
     url: str
     advertised_base_night_toman: int
     weekend_night_toman: int
+    peak_night_toman: int = 0
     multi_night_discount_pct: float = 0.0
+    platform_promo_discount_pct: float = 0.0
     base_capacity: int = 4
     max_capacity: int = 10
     extra_guest_fee_toman: int = 0
+    child_free_age_limit: int = 3
     guest_fee_pct: float
     complaint_window_hours: int
+    min_stay_weekday: int = 1
+    min_stay_weekend: int = 1
+    is_instant_book: bool = False
+    cancellation_tier: CancellationTier = "moderate"
+    has_installment_plan: bool = False
+    installment_label: str | None = None
+    host_response_minutes: int | None = None
+    is_simulated_listing: bool = False
     bedrooms: int = 2
     building_area_sqm: int = 150
     land_area_sqm: int = 500

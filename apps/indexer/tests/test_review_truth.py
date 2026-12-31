@@ -1,5 +1,6 @@
 from torob_indexer.review_truth import (
     AspectMention,
+    assess_calendar_double_booking,
     compute_bayesian_rating,
     compute_claim_score,
     detect_calendar_double_booking,
@@ -67,3 +68,21 @@ def test_detects_double_booking_and_dirt_road_metadata_contradiction() -> None:
     assert detect_calendar_double_booking([offer_jajiga, offer_shab]) is True
     contradictions = detect_metadata_contradictions([offer_jajiga, offer_shab])
     assert any(c.aspect == "road_asphalt" for c in contradictions)
+
+    # Nuanced 3-tier double-booking assessment based on calendar freshness
+    stale_shab = offer_shab.model_copy(update={"calendar_updated_days_ago": 8})
+    fresh_shab = offer_shab.model_copy(update={"calendar_updated_days_ago": 1})
+    assert assess_calendar_double_booking([offer_jajiga, stale_shab]).level == "high"
+    assert assess_calendar_double_booking([offer_jajiga, fresh_shab]).level == "watch"
+
+
+def test_newer_positive_reviews_soften_older_negative_incident_from_contradicted_to_conflict() -> None:
+    mentions = [
+        AspectMention(aspect="pool_temp", stance=-1, age_days=55, specificity=1.5, quote="پکیج خراب بود", platform="otaghak"),
+        AspectMention(aspect="pool_temp", stance=-1, age_days=50, specificity=1.5, quote="آب سرد بود", platform="jabama"),
+        AspectMention(aspect="pool_temp", stance=1, age_days=12, specificity=1.2, quote="تعمیر شده و عالی گرم بود", platform="jajiga"),
+        AspectMention(aspect="pool_temp", stance=1, age_days=5, specificity=1.2, quote="آب استخر داغ و تمیز بود", platform="otaghak"),
+    ]
+    result = compute_claim_score(mentions, half_life_days=120.0)
+    assert result.resolved_by_newer_positive is True
+    assert result.status != "contradicted"

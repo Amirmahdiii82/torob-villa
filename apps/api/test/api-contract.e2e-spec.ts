@@ -47,11 +47,13 @@ describe('TorobVilla HTTP Contract (E2E)', () => {
       .expect(304);
   });
 
-  it('ranks canonical Kordan villas, filters by bbox, and returns intersection GeoJSON', async () => {
+  it('ranks Kordan villas with partner-safe privacy, evaluated single-villa GET, live quotes, and clickout attribution', async () => {
     const search = await request(app.getHttpServer())
       .post('/api/v1/villas/search')
       .send({
         guests: 6,
+        adults: 4,
+        childrenUnder5: 2,
         nights: 2,
         isWeekend: true,
         sortMode: 'smart',
@@ -63,18 +65,61 @@ describe('TorobVilla HTTP Contract (E2E)', () => {
     expect(search.body.data.villas.length).toBeGreaterThanOrEqual(4);
     expect(search.body.data.mapFeatures.type).toBe('FeatureCollection');
 
-    const topId = encodeURIComponent(search.body.data.villas[0].publicId);
-    const inter = await request(app.getHttpServer())
-      .get(`/api/v1/geo/villas/${topId}/intersection`)
-      .expect(200);
+    const topVilla = search.body.data.villas[0];
+    // Never leak narrowed intersection geometry or raw 35-day dailyCalendar blob in public search response
+    expect(topVilla.footprintGeoJson).toBeUndefined();
+    expect(topVilla.uncertaintyReductionPct).toBeUndefined();
+    expect(topVilla.locationPrivacyProtected).toBe(true);
+    expect(search.body.data.resolvedDates.checkIn).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+    expect(search.body.data.resolvedDates.jalaliRangeLabel).toBeTruthy();
+    expect(topVilla.winningOffer.dailyCalendar).toBeUndefined();
+    expect(topVilla.winningOffer.pricing.pricingSource).toBe('daily_calendar');
+    expect(topVilla.winningOffer.pricing.nightlyBreakdown).toHaveLength(2);
+    expect(topVilla.winningOffer.pricing.perPersonToman).toBeGreaterThan(0);
+    expect(topVilla.winningOffer.clickoutPath).toContain('/api/v1/out/');
+    expect(topVilla.winningOffer.clickoutPath).toContain('checkIn=');
 
-    expect(inter.body.data.type).toBe('FeatureCollection');
-    expect(
-      inter.body.data.features.some(
-        (f: { properties: { layerRole: string } }) =>
-          f.properties.layerRole === 'intersection_footprint',
-      ),
-    ).toBe(true);
+    const topId = encodeURIComponent(topVilla.publicId);
+
+    // Partner-safe approximate zone (no narrowed intersection polygon leaked)
+    const zone = await request(app.getHttpServer())
+      .get(`/api/v1/geo/villas/${topId}/approximate-zone`)
+      .expect(200);
+    expect(zone.body.data.type).toBe('FeatureCollection');
+    expect(zone.body.data.features).toHaveLength(1);
+    expect(zone.body.data.features[0].properties.layerRole).toBe('approximate_zone');
+    expect(zone.body.data.features[0].properties.privacyProtected).toBe(true);
+
+    // Single villa endpoint returns evaluated pricing + capacityExceeded guard
+    const single = await request(app.getHttpServer())
+      .get(`/api/v1/villas/${topId}?adults=4&childrenUnder5=2&nights=2&isWeekend=true`)
+      .expect(200);
+    expect(single.body.data.winningOffer.pricing.realTotalToman).toBeGreaterThan(0);
+    expect(single.body.data.footprintGeoJson).toBeUndefined();
+    expect(single.body.data.capacityExceeded).toBe(false);
+
+    const overCap = await request(app.getHttpServer())
+      .get(`/api/v1/villas/${topId}?adults=18&childrenUnder5=2&nights=2&isWeekend=true`)
+      .expect(200);
+    expect(overCap.body.data.capacityExceeded).toBe(true);
+    expect(overCap.body.data.maxAllowedGuests).toBeGreaterThan(0);
+
+    // Live quotes endpoint returns freshness metadata
+    const liveQuotes = await request(app.getHttpServer())
+      .get(`/api/v1/villas/${topId}/live-quotes?guests=6&nights=2&isWeekend=true`)
+      .expect(200);
+    expect(liveQuotes.body.data.quotes.length).toBeGreaterThanOrEqual(2);
+    expect(liveQuotes.body.data.quotes[0].freshnessSec).toBeGreaterThan(0);
+
+    // Click-out attribution redirect + UTM + stats
+    const winningPlatform = topVilla.winningOffer.platform;
+    const clickout = await request(app.getHttpServer())
+      .get(`/api/v1/out/${topId}/${winningPlatform}?quotedTotalToman=17000000&nights=2`)
+      .expect(302);
+    expect(clickout.headers.location).toContain('utm_source=torob_villa');
+
+    const stats = await request(app.getHttpServer()).get('/api/v1/out/stats').expect(200);
+    expect(stats.body.data.totalClickouts).toBeGreaterThanOrEqual(1);
   });
 
   it('returns RFC 9457 Problem Details on invalid search payload and compiles Persian intent', async () => {
@@ -96,6 +141,14 @@ describe('TorobVilla HTTP Contract (E2E)', () => {
     expect(intent.body.data.isWeekend).toBe(false);
     expect(intent.body.data.subregion).toBe('چهارباغ');
     expect(intent.body.data.requireSignal4g).toBe(true);
+
+    const safeBedsIntent = await request(app.getHttpServer())
+      .post('/api/v1/intent/compile')
+      .send({ query: '۶ نفر خانوادگی، ویلای ۳ خوابه بدون ریسک با استخر آبگرم در تهراندشت' })
+      .expect(200);
+    expect(safeBedsIntent.body.data.minBedrooms).toBe(3);
+    expect(safeBedsIntent.body.data.onlyVerifiedSafe).toBe(true);
+    expect(safeBedsIntent.body.data.subregion).toBe('تهراندشت');
 
     // Malformed percent-encoding in route params must not trigger an HTTP 500 URIError.
     await request(app.getHttpServer()).get('/api/v1/villas/%25ZZ').expect(404);

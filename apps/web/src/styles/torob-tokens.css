@@ -1,93 +1,93 @@
-/* Official Torob production design tokens (--t-*) extracted from torob.com */
+/* Design tokens (--t-*) for Light & Night themes */
 :root {
   color-scheme: light;
   --t-color-brand-red: #d73948;
-  --t-action-red-bg: #cd2a39;
-  --t-action-red-bg-gradient: linear-gradient(180deg, #d73948, #cd2a39);
-  --t-action-red-bg-active: #9f1239;
-  --t-action-blue-bg: #3468cc;
-  --t-action-blue-soft-bg: #eff6ff;
-  --t-action-blue-soft-fg: #1e40af;
-  --t-assistant-bg: #8338ed;
-  --t-assistant-soft-bg: #e5d9f6;
-  --t-assistant-text: #32175f;
-  --t-expressive-pay-soft-bg: #e3f7d5;
-  --t-expressive-pay-on-ground: #003d01;
+  --t-action-red-bg: #d73948;
+  --t-action-red-bg-hover: #be2635;
+  --t-action-red-soft-bg: #fff1f2;
+  --t-action-red-soft-text: #be123c;
 
-  --t-bg-bright: #f1f5f9;
+  --t-ink-active-bg: #171a21;
+  --t-ink-active-fg: #ffffff;
+
   --t-bg-fog: #ffffff;
-  --t-bg-sunken: #f8fafc;
-  --t-bg-store-card: #f8fafc;
+  --t-bg-sunken: #f5f6f8;
+  --t-bg-bright: #eceff3;
+  --t-bg-hover: #f7f9fb;
 
-  --t-border-divider: rgba(30, 41, 59, 0.11);
-  --t-border-default: #cbd5e1;
-  --t-border-selected: #3468cc;
+  --t-border-divider: #e7ebf0;
+  --t-border-default: #d8dee7;
+  --t-border-strong: #b4bfce;
 
-  --t-text-main: #1e293b;
-  --t-text-sec: #546277;
-  --t-text-brand: #cd2a39;
-  --t-text-link: #3062c7;
+  --t-text-main: #171a21;
+  --t-text-sec: #525c6b;
+  --t-text-muted: #7c8696;
+  --t-text-brand: #d73948;
 
-  --t-commerce-discount: #cd2a39;
-  --t-commerce-rating-bg: #cafdb1;
-  --t-commerce-rating-fg: #003d01;
-  --t-commerce-perk-bg: #f1f5f9;
+  --t-commerce-discount: #d73948;
+  --t-commerce-rating-bg: #eafaf1;
+  --t-commerce-rating-fg: #0b6b46;
+  --t-commerce-perk-bg: #f1f4f7;
+  --t-expressive-pay-soft-bg: #edf9f0;
+  --t-expressive-pay-on-ground: #0b6b46;
 
-  --t-status-positive-bg: #eefceb;
-  --t-status-positive-text: #003d01;
-  --t-status-caution-bg: #ffeebf;
-  --t-status-caution-text: #854d0f;
-  --t-status-critical-bg: #fff0f2;
+  --t-status-positive-bg: #eafaf1;
+  --t-status-positive-text: #0b6b46;
+  --t-status-caution-bg: #fef7e6;
+  --t-status-caution-text: #92400e;
+  --t-status-critical-bg: #fff1f2;
   --t-status-critical-text: #9f1239;
-  --t-status-info-bg: #eff6ff;
-  --t-status-info-text: #1e40af;
+  --t-status-info-bg: #f1f4f7;
+  --t-status-info-text: #334155;
 
-  --t-segment-rail: linear-gradient(180deg, rgba(148, 163, 184, 0.22), rgba(148, 163, 184, 0.13));
-  --t-segment-lens: linear-gradient(180deg, #ffffff, rgba(255, 255, 255, 0.88));
-  --t-segment-lens-shadow: 0 1px 2px 0 rgba(15, 23, 43, 0.1), 0 3px 8px -1px rgba(15, 23, 43, 0.14);
-
-  --t-map-poi: #3468cc;
-  --t-map-poi-dot: #d70040;
+  --t-ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --t-shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.04);
+  --t-shadow-md: 0 6px 20px rgba(15, 23, 42, 0.08);
+  --t-shadow-lg: 0 14px 36px rgba(15, 23, 42, 0.14);
 }
 
 html.torob-night {
   color-scheme: dark;
-  --t-bg-bright: #15202b;
-  --t-bg-fog: #212b36;
-  --t-bg-sunken: #0f172b;
-  --t-bg-store-card: rgba(33, 43, 54, 0.55);
+  --t-color-brand-red: #ef4454;
+  --t-action-red-bg: #ef4454;
+  --t-action-red-bg-hover: #dc2f40;
+  --t-action-red-soft-bg: rgba(239, 68, 84, 0.16);
+  --t-action-red-soft-text: #fda4af;
 
-  --t-border-divider: rgba(241, 245, 249, 0.11);
-  --t-border-default: #333b44;
-  --t-border-selected: #60a5fa;
+  --t-ink-active-bg: #f4f5f7;
+  --t-ink-active-fg: #111318;
 
-  --t-text-main: #f1f5f9;
-  --t-text-sec: #a8b6c7;
-  --t-text-brand: #ff5762;
-  --t-text-link: #7eb8fc;
+  --t-bg-fog: #181d25;
+  --t-bg-sunken: #10141a;
+  --t-bg-bright: #212834;
+  --t-bg-hover: #252d3b;
 
-  --t-commerce-discount: #ff5762;
-  --t-commerce-rating-bg: rgba(76, 175, 80, 0.22);
-  --t-commerce-rating-fg: #cafdb1;
-  --t-commerce-perk-bg: rgba(241, 245, 249, 0.08);
+  --t-border-divider: rgba(255, 255, 255, 0.08);
+  --t-border-default: rgba(255, 255, 255, 0.14);
+  --t-border-strong: rgba(255, 255, 255, 0.28);
 
-  --t-assistant-soft-bg: rgba(131, 56, 237, 0.24);
-  --t-assistant-text: #c4a9f0;
-  --t-expressive-pay-soft-bg: rgba(156, 231, 106, 0.14);
-  --t-expressive-pay-on-ground: #cafdb1;
+  --t-text-main: #f3f5f8;
+  --t-text-sec: #a6b0bf;
+  --t-text-muted: #7c8798;
+  --t-text-brand: #ff5b69;
 
-  --t-status-positive-bg: rgba(76, 175, 80, 0.16);
-  --t-status-positive-text: #cafdb1;
-  --t-status-caution-bg: rgba(255, 202, 50, 0.16);
-  --t-status-caution-text: #ffe08a;
+  --t-commerce-discount: #ff5b69;
+  --t-commerce-rating-bg: rgba(16, 185, 129, 0.18);
+  --t-commerce-rating-fg: #6ee7b7;
+  --t-commerce-perk-bg: rgba(255, 255, 255, 0.06);
+  --t-expressive-pay-soft-bg: rgba(34, 197, 94, 0.14);
+  --t-expressive-pay-on-ground: #86efac;
+
+  --t-status-positive-bg: rgba(16, 185, 129, 0.16);
+  --t-status-positive-text: #6ee7b7;
+  --t-status-caution-bg: rgba(245, 158, 11, 0.16);
+  --t-status-caution-text: #fcd34d;
   --t-status-critical-bg: rgba(244, 63, 94, 0.18);
-  --t-status-critical-text: #faa6b4;
-  --t-status-info-bg: rgba(96, 165, 250, 0.16);
-  --t-status-info-text: #93c5fd;
+  --t-status-critical-text: #fda4af;
+  --t-status-info-bg: rgba(148, 163, 184, 0.14);
+  --t-status-info-text: #cbd5e1;
 
-  --t-segment-rail: linear-gradient(180deg, rgba(148, 163, 184, 0.18), rgba(148, 163, 184, 0.22));
-  --t-segment-lens: linear-gradient(180deg, #546277, rgba(84, 98, 119, 0.84));
-  --t-segment-lens-shadow: 0 1px 2px 0 rgba(0, 0, 0, 0.3), 0 3px 8px -1px rgba(0, 0, 0, 0.35);
-
-  --t-map-poi: #60a5fa;
+  --t-shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.25);
+  --t-shadow-md: 0 8px 24px rgba(0, 0, 0, 0.35);
+  --t-shadow-lg: 0 16px 40px rgba(0, 0, 0, 0.45);
 }

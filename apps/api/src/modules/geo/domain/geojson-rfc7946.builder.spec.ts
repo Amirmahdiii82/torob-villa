@@ -1,23 +1,30 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  buildApproximateZoneGeoJson,
   buildVillaFeatureCollection,
-  buildVillaIntersectionGeoJson,
+  computePrivacySafePin,
 } from '#modules/geo/domain/geojson-rfc7946.builder.js';
 
-describe('RFC 7946 GeoJSON builders', () => {
-  it('builds a valid FeatureCollection of canonical villa centroids and arbitrage properties', () => {
+describe('RFC 7946 GeoJSON builders (partner-safe privacy)', () => {
+  it('offsets public map pins deterministically away from exact intersection centroid', () => {
+    const pin1 = computePrivacySafePin('canonical:arkan', 35.874, 50.818);
+    const pin2 = computePrivacySafePin('canonical:arkan', 35.874, 50.818);
+    expect(pin1).toEqual(pin2);
+    expect(pin1.lat !== 35.874 || pin1.lng !== 50.818).toBe(true);
+
     const fc = buildVillaFeatureCollection([
       {
         publicId: 'canonical:arkan',
         canonicalTitle: 'ویلا آرکان',
         subregion: 'سهیلیه',
-        centroidLat: 35.874,
-        centroidLng: 50.818,
+        centroidLat: pin1.lat,
+        centroidLng: pin1.lng,
         winningTotalToman: 17_010_000,
         winningPlatform: 'jajiga',
         arbitrageSavingPct: 18,
         doubleBookingRisk: false,
+        doubleBookingRiskLevel: 'none',
         matchScore: 94,
       },
     ]);
@@ -26,39 +33,22 @@ describe('RFC 7946 GeoJSON builders', () => {
     expect(fc.features).toHaveLength(1);
     expect(fc.features[0].geometry).toEqual({
       type: 'Point',
-      coordinates: [50.818, 35.874],
+      coordinates: [pin1.lng, pin1.lat],
     });
-    expect(fc.features[0].properties.arbitrageSavingPct).toBe(18);
   });
 
-  it('builds multi-circle obfuscation polygons alongside the narrowed PostGIS intersection polygon', () => {
-    const result = buildVillaIntersectionGeoJson({
+  it('returns ONLY a single partner-safe approximate neighborhood zone (never exposing narrowed intersection polygons)', () => {
+    const result = buildApproximateZoneGeoJson({
       publicId: 'canonical:arkan',
       centroidLat: 35.874,
       centroidLng: 50.818,
-      footprintAreaSqm: 210_000,
-      uncertaintyReductionPct: 82,
-      footprintGeoJson: {
-        type: 'Polygon',
-        coordinates: [
-          [
-            [50.815, 35.872],
-            [50.821, 35.872],
-            [50.821, 35.876],
-            [50.815, 35.876],
-            [50.815, 35.872],
-          ],
-        ],
-      },
-      circles: [
-        { platform: 'jajiga', lat: 35.874, lng: 50.818, radiusM: 850 },
-        { platform: 'jabama', lat: 35.876, lng: 50.821, radiusM: 950 },
-      ],
+      minRadiusM: 800,
     });
 
     expect(result.type).toBe('FeatureCollection');
-    const roles = result.features.map((f) => f.properties.layerRole);
-    expect(roles).toContain('intersection_footprint');
-    expect(roles.filter((r) => r === 'obfuscation_circle')).toHaveLength(2);
+    expect(result.features).toHaveLength(1);
+    expect(result.features[0].properties.layerRole).toBe('approximate_zone');
+    expect(result.features[0].properties.privacyProtected).toBe(true);
+    expect(result.features[0].properties.radiusM).toBeGreaterThanOrEqual(750);
   });
 });

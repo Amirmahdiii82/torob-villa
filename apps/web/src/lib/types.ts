@@ -1,6 +1,12 @@
 export type PlatformId = 'jajiga' | 'otaghak' | 'jabama' | 'shab';
 export type ClaimStatus = 'verified' | 'conflict' | 'contradicted' | 'unverified';
 export type SortMode = 'smart' | 'lowest_real' | 'bait_trap';
+export type PropertyType = 'villa' | 'cabin' | 'duplex' | 'garden_villa';
+export type StayDayType = 'weekday' | 'weekend' | 'mixed' | 'peak';
+export type CancellationTier = 'flexible' | 'moderate' | 'strict';
+export type DoubleBookingRiskLevel = 'none' | 'watch' | 'high';
+export type DataOrigin = 'verified_live_match' | 'market_calibrated_sample';
+export type CalendarDayKind = 'weekday' | 'weekend' | 'peak';
 
 export interface ClaimQuote {
   quote: string;
@@ -16,16 +22,45 @@ export interface ClaimVerdict {
   quotes: ClaimQuote[];
 }
 
+export interface NightBreakdown {
+  weekdayNights: number;
+  weekendNights: number;
+  peakNights: number;
+}
+
+export interface NightlyPriceItem {
+  date: string;
+  jalaliLabel: string;
+  priceToman: number;
+  dayKind: CalendarDayKind;
+  available: boolean;
+  lastMinuteDiscountPct: number;
+}
+
 export interface PriceBreakdown {
+  checkIn: string;
+  checkOut: string;
+  jalaliRangeLabel: string;
+  pricingSource: 'daily_calendar' | 'rate_rule_fallback';
   nightRateToman: number;
+  nightBreakdown: NightBreakdown;
+  nightlyBreakdown: NightlyPriceItem[];
   staySubtotalToman: number;
+  lastMinuteDiscountToman: number;
+  multiNightDiscountToman: number;
+  promoDiscountToman: number;
+  billableGuestsCount: number;
+  freeChildrenCount: number;
   extraGuestsCount: number;
   extraGuestCostToman: number;
   guestCommissionToman: number;
   realTotalToman: number;
+  perPersonToman: number;
   advertisedTotalToman: number;
   priceShockPct: number;
-  torobPayInstallmentToman: number;
+  minStayRequired: number;
+  minStaySatisfied: boolean;
+  allNightsAvailable: boolean;
 }
 
 export interface EvaluatedOffer {
@@ -33,16 +68,27 @@ export interface EvaluatedOffer {
   platformOfferId: string;
   rawTitle: string;
   url: string;
+  clickoutPath: string;
   advertisedBaseNightToman: number;
   baseCapacity: number;
   maxCapacity: number;
   extraGuestFeeToman: number;
+  childFreeAgeLimit?: number;
   guestFeePct: number;
   complaintWindowHours: number;
+  minStayWeekday?: number;
+  minStayWeekend?: number;
+  isInstantBook?: boolean;
+  cancellationTier?: CancellationTier;
+  hasInstallmentPlan?: boolean;
+  installmentLabel?: string | null;
+  calendarUpdatedDaysAgo?: number;
+  hostResponseMinutes?: number | null;
+  isSimulatedListing?: boolean;
   weekendAvailable: boolean;
   isAvailableForQuery: boolean;
-  obfuscatedLat: number;
-  obfuscatedLng: number;
+  isBookableForQuery: boolean;
+  isStaleRiskOffer?: boolean;
   obfuscationRadiusM: number;
   pricing: PriceBreakdown;
 }
@@ -52,18 +98,27 @@ export interface RankedVilla {
   canonicalTitle: string;
   subregion: string;
   microLocation: string;
+  dataOrigin?: DataOrigin;
+  propertyType?: PropertyType;
+  amenities?: string[];
+  vibeTags?: string[];
   bedrooms: number;
   buildingAreaSqm: number;
   landAreaSqm: number;
   photos: string[];
   bayesianRating: number;
   mergedReviewsCount: number;
-  dinoMatchScore: number;
   doubleBookingRisk: boolean;
+  doubleBookingRiskLevel?: DoubleBookingRiskLevel;
+  doubleBookingDetail?: string | null;
+  lastPriceCheckedAt?: string;
   centroidLat: number;
   centroidLng: number;
-  footprintAreaSqm: number;
-  uncertaintyReductionPct: number;
+  publicPinLat: number;
+  publicPinLng: number;
+  locationPrivacyProtected: true;
+  capacityExceeded?: boolean;
+  maxAllowedGuests?: number;
   distanceToFreewayM: number;
   intersectsUnpavedOsmWay: boolean;
   claims: Record<string, ClaimVerdict>;
@@ -75,29 +130,27 @@ export interface RankedVilla {
   arbitrageSavingPct: number;
   matchScore: number;
   whyRanked: string;
+  tradeoffNote: string | null;
+  hasBaseCapacitySpread: boolean;
+  relaxReason?: string;
 }
 
-export interface PipelineSummary {
-  generatedAt: string;
-  corridor: string;
-  crs: { storage: string; metricProjection: string };
-  osmSource: string;
-  osmWaysCount: number;
-  metrics: {
-    rawListingsCrawled: number;
-    canonicalVillasMerged: number;
-    sampleVillasExported: number;
-    sampleOffersExported: number;
-    entityResolutionPrecision: number;
-    entityResolutionRecall: number;
-    spatialBlockingReductionPct: number;
-  };
+export interface SubregionStat {
+  subregion: string;
+  count: number;
+  minTotalToman: number;
+  avgTotalToman: number;
 }
 
 export interface VillaSearchParams {
   guests: number;
+  adults?: number;
+  childrenUnder5?: number;
   nights: number;
   isWeekend: boolean;
+  dayType?: StayDayType;
+  checkIn?: string;
+  checkOut?: string;
   maxBudgetToman?: number;
   subregion?: string;
   bbox?: [number, number, number, number];
@@ -106,24 +159,76 @@ export interface VillaSearchParams {
   requireAsphaltRoad: boolean;
   requireSignal4g: boolean;
   requireNoStairs: boolean;
+  onlyInstantBook?: boolean;
+  onlyAvailable?: boolean;
+  minBedrooms?: number;
+  onlyVerifiedSafe?: boolean;
+  propertyType?: PropertyType;
+  vibe?: string;
+  amenities?: string[];
+}
+
+export interface ResolvedDatesInfo {
+  checkIn: string;
+  checkOut: string;
+  nights: number;
+  jalaliRangeLabel: string;
 }
 
 export interface VillaSearchResponse {
   totalMatched: number;
-  pipelineSummary: PipelineSummary;
+  resolvedDates?: ResolvedDatesInfo;
+  advisorSummary: string | null;
+  subregionStats: SubregionStat[];
   villas: RankedVilla[];
+  nearMatches: RankedVilla[];
+}
+
+export interface IntentChip {
+  key: string;
+  label: string;
+  kind: 'hard' | 'soft' | 'guard';
 }
 
 export interface CompiledIntentResponse {
   rawQuery: string;
   guests: number;
+  adults: number;
+  childrenUnder5: number;
   nights: number;
   isWeekend: boolean;
+  dayType: StayDayType;
+  checkIn?: string;
+  checkOut?: string;
   maxBudgetToman?: number;
   subregion?: string;
+  propertyType?: PropertyType;
+  vibe?: string;
+  amenities: string[];
   requireVerifiedWarmPool: boolean;
   requireAsphaltRoad: boolean;
   requireSignal4g: boolean;
   requireNoStairs: boolean;
+  onlyInstantBook: boolean;
+  onlyVerifiedSafe: boolean;
+  minBedrooms?: number;
+  detectedChips: IntentChip[];
+  advisorNote: string;
+  modelUsed?: string;
   compilerSource: 'llm' | 'redis_cache' | 'deterministic_fallback';
+}
+
+export type ProviderIngestionMode = 'public_scraper' | 'partner_feed' | 'partner_live_api';
+
+export interface LiveQuoteResult {
+  platform: PlatformId;
+  platformOfferId: string;
+  available: boolean;
+  minStaySatisfied: boolean;
+  realTotalToman: number;
+  sourceMode: ProviderIngestionMode;
+  freshnessSec: number;
+  latencyMs: number;
+  checkedAt: string;
+  degradedFallback: boolean;
 }

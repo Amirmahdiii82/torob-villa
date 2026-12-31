@@ -1,3 +1,5 @@
+import { createHash } from 'node:crypto';
+
 import type { GeoJsonPolygon, PlatformId } from '#modules/catalog/domain/catalog.types.js';
 
 export interface VillaMapSummary {
@@ -10,6 +12,7 @@ export interface VillaMapSummary {
   winningPlatform: PlatformId;
   arbitrageSavingPct: number;
   doubleBookingRisk: boolean;
+  doubleBookingRiskLevel: 'none' | 'watch' | 'high';
   matchScore: number;
 }
 
@@ -23,6 +26,34 @@ export interface GeoJsonFeature<G, P> {
 export interface GeoJsonFeatureCollection<G, P> {
   type: 'FeatureCollection';
   features: Array<GeoJsonFeature<G, P>>;
+}
+
+const EARTH_RADIUS_M = 6_378_137;
+
+/**
+ * Computes a deterministic privacy-preserving display coordinate (320m–480m offset)
+ * so the public map pin never exposes the narrowed ST_Intersection centroid.
+ * Keeps host privacy intact and prevents OTA anti-disintermediation conflicts.
+ */
+export function computePrivacySafePin(
+  publicId: string,
+  centroidLat: number,
+  centroidLng: number,
+): { lat: number; lng: number } {
+  const digest = createHash('sha256').update(`torob-villa:pin:${publicId}`).digest();
+  const angleRad = ((digest[0] ?? 0) / 255) * 2 * Math.PI;
+  const distanceM = 320 + ((digest[1] ?? 0) / 255) * 160;
+
+  const latRad = (centroidLat * Math.PI) / 180;
+  const dLat = ((distanceM * Math.sin(angleRad)) / EARTH_RADIUS_M) * (180 / Math.PI);
+  const dLng =
+    ((distanceM * Math.cos(angleRad)) / (EARTH_RADIUS_M * Math.max(0.2, Math.cos(latRad)))) *
+    (180 / Math.PI);
+
+  return {
+    lat: Number((centroidLat + dLat).toFixed(5)),
+    lng: Number((centroidLng + dLng).toFixed(5)),
+  };
 }
 
 export function buildVillaFeatureCollection(
@@ -48,9 +79,8 @@ function geodesicCircleRing(
   radiusMeters: number,
   steps = 48,
 ): number[][] {
-  const earthRadiusM = 6_378_137;
   const latRad = (centerLat * Math.PI) / 180;
-  const dLat = (radiusMeters / earthRadiusM) * (180 / Math.PI);
+  const dLat = (radiusMeters / EARTH_RADIUS_M) * (180 / Math.PI);
   const dLng = dLat / Math.cos(latRad);
 
   const ring: number[][] = [];
@@ -64,51 +94,46 @@ function geodesicCircleRing(
   return ring;
 }
 
-export function buildVillaIntersectionGeoJson(input: {
+/**
+ * Returns a single partner-safe approximate neighborhood zone (>= 750m radius)
+ * centered on the privacy-offset pin. The exact ST_Intersection geometry stays
+ * strictly internal to the backend indexing pipeline (entity resolution & road audit).
+ */
+export function buildApproximateZoneGeoJson(input: {
   publicId: string;
   centroidLat: number;
   centroidLng: number;
-  footprintAreaSqm: number;
-  uncertaintyReductionPct: number;
-  footprintGeoJson: GeoJsonPolygon;
-  circles: ReadonlyArray<{ platform: PlatformId; lat: number; lng: number; radiusM: number }>;
+  minRadiusM?: number;
 }): GeoJsonFeatureCollection<
   GeoJsonPolygon,
   {
-    layerRole: 'obfuscation_circle' | 'intersection_footprint';
-    platform?: PlatformId;
-    radiusM?: number;
-    footprintAreaSqm?: number;
-    uncertaintyReductionPct?: number;
+    layerRole: 'approximate_zone';
+    radiusM: number;
+    privacyProtected: true;
+    privacyNote: string;
   }
 > {
-  const circleFeatures = input.circles.map((c) => ({
-    type: 'Feature' as const,
-    id: `${input.publicId}:circle:${c.platform}`,
-    geometry: {
-      type: 'Polygon' as const,
-      coordinates: [geodesicCircleRing(c.lng, c.lat, c.radiusM)],
-    },
-    properties: {
-      layerRole: 'obfuscation_circle' as const,
-      platform: c.platform,
-      radiusM: c.radiusM,
-    },
-  }));
-
-  const footprintFeature = {
-    type: 'Feature' as const,
-    id: `${input.publicId}:intersection`,
-    geometry: input.footprintGeoJson,
-    properties: {
-      layerRole: 'intersection_footprint' as const,
-      footprintAreaSqm: input.footprintAreaSqm,
-      uncertaintyReductionPct: input.uncertaintyReductionPct,
-    },
-  };
+  const safePin = computePrivacySafePin(input.publicId, input.centroidLat, input.centroidLng);
+  const radiusM = Math.max(750, input.minRadiusM ?? 800);
 
   return {
     type: 'FeatureCollection',
-    features: [...circleFeatures, footprintFeature],
+    features: [
+      {
+        type: 'Feature',
+        id: `${input.publicId}:approximate_zone`,
+        geometry: {
+          type: 'Polygon',
+          coordinates: [geodesicCircleRing(safePin.lng, safePin.lat, radiusM)],
+        },
+        properties: {
+          layerRole: 'approximate_zone',
+          radiusM,
+          privacyProtected: true,
+          privacyNote:
+            'محدوده تقریبی محله برای حفظ حریم میزبان و قوانین پلتفرم‌ها؛ آدرس دقیق پس از رزرو نهایی ارسال می‌شود.',
+        },
+      },
+    ],
   };
 }

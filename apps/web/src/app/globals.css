@@ -6,23 +6,38 @@ html {
   direction: rtl;
   background-color: var(--t-bg-sunken);
   color: var(--t-text-main);
+  font-family: var(--font-vazirmatn), system-ui, -apple-system, sans-serif;
+  accent-color: var(--t-color-brand-red);
+}
+
+::selection {
+  background-color: var(--t-action-red-soft-bg);
+  color: var(--t-action-red-soft-text);
 }
 
 body {
   margin: 0;
   background-color: var(--t-bg-sunken);
   color: var(--t-text-main);
-  font-family: IRANYekanX, Vazirmatn, system-ui, -apple-system, 'Segoe UI', Tahoma, sans-serif;
-  line-height: 1.68;
+  font-family: var(--font-vazirmatn), system-ui, -apple-system, sans-serif;
+  line-height: 1.65;
   letter-spacing: 0;
+}
+
+button,
+input,
+select,
+textarea {
+  font-family: inherit;
 }
 
 h1,
 h2,
 h3,
 h4 {
-  line-height: 1.38;
+  line-height: 1.32;
   letter-spacing: 0;
+  text-wrap: balance;
 }
 
 .tabular-fa {
@@ -30,11 +45,57 @@ h4 {
 }
 
 button:focus-visible,
-input:focus-visible,
-select:focus-visible,
+input:not(.tv-bare-input):focus-visible,
 a:focus-visible {
-  outline: 2px solid var(--t-border-selected);
+  outline: 2px solid var(--t-color-brand-red);
   outline-offset: 2px;
+}
+
+.tv-bare-input:focus,
+.tv-bare-input:focus-visible {
+  outline: 2px solid transparent;
+  box-shadow: none;
+}
+
+/* Override MapLibre's hardcoded Helvetica/Arial stylesheet so Persian pins render in Vazirmatn */
+.maplibregl-map,
+.maplibregl-marker,
+.maplibregl-marker button,
+.maplibregl-popup,
+.maplibregl-ctrl {
+  font-family: var(--font-vazirmatn), system-ui, -apple-system, sans-serif !important;
+}
+
+.torob-map-pane .maplibregl-ctrl-top-left {
+  top: 56px;
+  left: 12px;
+}
+
+.maplibregl-ctrl-group {
+  border-radius: 12px !important;
+  overflow: hidden;
+  border: 1px solid var(--t-border-default) !important;
+  box-shadow: var(--t-shadow-sm) !important;
+}
+
+/* Inner marker transitions (kept off MapLibre's outer positioning wrapper) */
+.tv-pin-inner {
+  transition:
+    transform 160ms var(--t-ease-out),
+    background-color 150ms ease,
+    border-color 150ms ease,
+    box-shadow 150ms ease;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .tv-pin-inner:hover {
+    border-color: var(--t-ink-active-bg);
+    box-shadow: var(--t-shadow-md);
+  }
+}
+
+.tv-pin-inner:active {
+  transform: scale(0.96);
 }
 
 @media (prefers-reduced-motion: reduce) {

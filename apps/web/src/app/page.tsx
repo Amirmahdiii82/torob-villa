@@ -1,76 +1,326 @@
 'use client';
 
+import { List, Map as MapIcon } from 'lucide-react';
 import type { FormEvent } from 'react';
 import { useCallback, useEffect, useState } from 'react';
 
-import { IntentSearchRibbon } from '@/components/IntentSearchRibbon';
+import { HomeHeroView } from '@/components/HomeHeroView';
 import { KordanMapLibrePane } from '@/components/KordanMapLibrePane';
-import { TechInspectorDialog } from '@/components/TechInspectorDialog';
+import { MoreFiltersModal } from '@/components/MoreFiltersModal';
+import { SearchFilterBar } from '@/components/SearchFilterBar';
 import { TorobHeader } from '@/components/TorobHeader';
-import { VillaComparisonRow } from '@/components/VillaComparisonRow';
+import { VillaCard } from '@/components/VillaCard';
 import { VillaDossierDrawer } from '@/components/VillaDossierDrawer';
-import { compileNaturalIntent, fetchCorridorOsmGeoJson, searchVillas } from '@/lib/api-client';
+import { compileNaturalIntent, fetchVillaById, searchVillas } from '@/lib/api-client';
 import { toFaDigits } from '@/lib/format-fa';
-import type { PipelineSummary, RankedVilla, VillaSearchParams } from '@/lib/types';
+import {
+  addDaysIso,
+  diffDaysIso,
+  getDefaultUpcomingWeekend,
+  isValidIsoDate,
+} from '@/lib/jalali-dates';
+import type {
+  CompiledIntentResponse,
+  PropertyType,
+  RankedVilla,
+  ResolvedDatesInfo,
+  SortMode,
+  StayDayType,
+  SubregionStat,
+  VillaSearchParams,
+} from '@/lib/types';
 
-const DEFAULT_PARAMS: VillaSearchParams = {
-  guests: 6,
-  nights: 2,
-  isWeekend: true,
-  maxBudgetToman: 19_000_000,
-  sortMode: 'smart',
-  requireVerifiedWarmPool: true,
-  requireAsphaltRoad: true,
-  requireSignal4g: false,
-  requireNoStairs: false,
-};
+function createDefaultParams(): VillaSearchParams {
+  const wknd = getDefaultUpcomingWeekend();
+  return {
+    guests: 4,
+    adults: 4,
+    childrenUnder5: 0,
+    nights: wknd.nights,
+    isWeekend: true,
+    dayType: 'weekend',
+    checkIn: wknd.checkIn,
+    checkOut: wknd.checkOut,
+    sortMode: 'smart',
+    requireVerifiedWarmPool: false,
+    requireAsphaltRoad: false,
+    requireSignal4g: false,
+    requireNoStairs: false,
+    onlyInstantBook: false,
+    onlyAvailable: true,
+  };
+}
+
+const DEFAULT_PARAMS: VillaSearchParams = createDefaultParams();
+
+function parseParamsFromUrl(sp: URLSearchParams): {
+  screen: 'home' | 'results';
+  params: VillaSearchParams;
+  villaId: string | null;
+  query: string;
+} {
+  const view = sp.get('view');
+  const region = sp.get('region') || undefined;
+  const villaId = sp.get('villa');
+  const query = sp.get('q') ?? '';
+
+  const adults = Math.min(20, Math.max(1, Number(sp.get('adults')) || DEFAULT_PARAMS.adults!));
+  const childrenUnder5 = Math.min(10, Math.max(0, Number(sp.get('children')) || 0));
+
+  const urlCheckIn = sp.get('checkIn');
+  const urlCheckOut = sp.get('checkOut');
+  const hasValidCheckIn = isValidIsoDate(urlCheckIn);
+  const hasValidCheckOut = isValidIsoDate(urlCheckOut);
+
+  let nights = Math.min(14, Math.max(1, Number(sp.get('nights')) || DEFAULT_PARAMS.nights));
+  let checkIn = DEFAULT_PARAMS.checkIn;
+  let checkOut = DEFAULT_PARAMS.checkOut;
+
+  if (hasValidCheckIn) {
+    checkIn = urlCheckIn;
+    if (hasValidCheckOut) {
+      const diff = diffDaysIso(urlCheckIn, urlCheckOut);
+      if (diff >= 1 && diff <= 14) {
+        nights = diff;
+        checkOut = urlCheckOut;
+      } else {
+        checkOut = addDaysIso(urlCheckIn, nights);
+      }
+    } else {
+      checkOut = addDaysIso(urlCheckIn, nights);
+    }
+  } else if (nights !== DEFAULT_PARAMS.nights && checkIn) {
+    checkOut = addDaysIso(checkIn, nights);
+  }
+
+  const rawDayType = sp.get('dayType');
+  const dayType: StayDayType =
+    rawDayType === 'weekday' ||
+    rawDayType === 'weekend' ||
+    rawDayType === 'mixed' ||
+    rawDayType === 'peak'
+      ? rawDayType
+      : 'weekend';
+
+  const rawBudget = Number(sp.get('budget'));
+  const maxBudgetToman = Number.isFinite(rawBudget) && rawBudget > 0 ? rawBudget : undefined;
+
+  const rawSort = sp.get('sort');
+  const sortMode: SortMode =
+    rawSort === 'smart' || rawSort === 'lowest_real' || rawSort === 'bait_trap'
+      ? rawSort
+      : 'smart';
+
+  const rawType = sp.get('type');
+  const propertyType: PropertyType | undefined =
+    rawType === 'villa' ||
+    rawType === 'cabin' ||
+    rawType === 'duplex' ||
+    rawType === 'garden_villa'
+      ? rawType
+      : undefined;
+
+  const rawAmenities = sp.get('amenities');
+  const amenities = rawAmenities ? rawAmenities.split(',').filter(Boolean) : undefined;
+  const rawBeds = Number(sp.get('beds'));
+  const minBedrooms =
+    Number.isInteger(rawBeds) && rawBeds >= 1 && rawBeds <= 10 ? rawBeds : undefined;
+
+  const hasFilterParam = Boolean(
+    region ||
+      maxBudgetToman ||
+      propertyType ||
+      minBedrooms ||
+      (amenities && amenities.length > 0) ||
+      sp.get('pool') === '1' ||
+      sp.get('asphalt') === '1' ||
+      sp.get('signal') === '1' ||
+      sp.get('nostairs') === '1' ||
+      sp.get('instant') === '1' ||
+      sp.get('safe') === '1' ||
+      query,
+  );
+
+  return {
+    screen: view === 'results' || hasFilterParam ? 'results' : 'home',
+    villaId,
+    query,
+    params: {
+      ...DEFAULT_PARAMS,
+      adults,
+      childrenUnder5,
+      guests: Math.min(20, adults + childrenUnder5),
+      nights,
+      dayType,
+      isWeekend: dayType !== 'weekday',
+      checkIn,
+      checkOut,
+      maxBudgetToman,
+      subregion: region,
+      sortMode,
+      propertyType,
+      minBedrooms,
+      amenities,
+      requireVerifiedWarmPool: sp.get('pool') === '1',
+      requireAsphaltRoad: sp.get('asphalt') === '1',
+      requireSignal4g: sp.get('signal') === '1',
+      requireNoStairs: sp.get('nostairs') === '1',
+      onlyInstantBook: sp.get('instant') === '1',
+      onlyVerifiedSafe: sp.get('safe') === '1',
+    },
+  };
+}
+
+function writeStateToUrl(
+  screen: 'home' | 'results',
+  params: VillaSearchParams,
+  villaId: string | null,
+  queryText: string,
+  push = false,
+): void {
+  if (typeof window === 'undefined') return;
+  const url = new URL(window.location.href);
+  const sp = url.searchParams;
+
+  for (const key of [
+    'view',
+    'region',
+    'adults',
+    'children',
+    'nights',
+    'dayType',
+    'checkIn',
+    'checkOut',
+    'budget',
+    'sort',
+    'type',
+    'amenities',
+    'pool',
+    'asphalt',
+    'signal',
+    'nostairs',
+    'instant',
+    'safe',
+    'beds',
+    'villa',
+    'q',
+  ]) {
+    sp.delete(key);
+  }
+
+  if (screen === 'results') sp.set('view', 'results');
+  if (params.subregion) sp.set('region', params.subregion);
+  const childrenUnder5 = params.childrenUnder5 ?? 0;
+  const adults = params.adults ?? Math.max(1, params.guests - childrenUnder5);
+  if (adults !== 4) sp.set('adults', String(adults));
+  if (childrenUnder5 > 0) sp.set('children', String(childrenUnder5));
+  if (params.nights !== 2) sp.set('nights', String(params.nights));
+  if (params.checkIn && params.checkIn !== DEFAULT_PARAMS.checkIn) {
+    sp.set('checkIn', params.checkIn);
+  }
+  if (params.checkOut && params.checkOut !== DEFAULT_PARAMS.checkOut) {
+    sp.set('checkOut', params.checkOut);
+  }
+  const dayType = params.dayType ?? (params.isWeekend ? 'weekend' : 'weekday');
+  if (dayType !== 'weekend') sp.set('dayType', dayType);
+  if (params.maxBudgetToman) sp.set('budget', String(params.maxBudgetToman));
+  if (params.sortMode !== 'smart') sp.set('sort', params.sortMode);
+  if (params.propertyType) sp.set('type', params.propertyType);
+  if (params.amenities && params.amenities.length > 0) {
+    sp.set('amenities', params.amenities.join(','));
+  }
+  if (params.requireVerifiedWarmPool) sp.set('pool', '1');
+  if (params.requireAsphaltRoad) sp.set('asphalt', '1');
+  if (params.requireSignal4g) sp.set('signal', '1');
+  if (params.requireNoStairs) sp.set('nostairs', '1');
+  if (params.onlyInstantBook) sp.set('instant', '1');
+  if (params.onlyVerifiedSafe) sp.set('safe', '1');
+  if (params.minBedrooms) sp.set('beds', String(params.minBedrooms));
+  if (queryText.trim()) sp.set('q', queryText.trim());
+  if (villaId) sp.set('villa', villaId);
+
+  const nextHref = url.toString();
+  if (nextHref === window.location.href) return;
+  if (push) window.history.pushState({}, '', nextHref);
+  else window.history.replaceState({}, '', nextHref);
+}
 
 export default function HomePage() {
+  const [screen, setScreen] = useState<'home' | 'results'>('home');
   const [isNight, setIsNight] = useState(false);
-  const [viewMode, setViewMode] = useState<'split' | 'map'>('split');
+  const [mobilePane, setMobilePane] = useState<'list' | 'map'>('list');
+  const [mapExpanded, setMapExpanded] = useState(false);
   const [params, setParams] = useState<VillaSearchParams>(DEFAULT_PARAMS);
-  const [queryText, setQueryText] = useState(
-    '۶ نفریم پنجشنبه و جمعه، استخر آبگرم واقعی، مسیر آسفالت بدون خاکی و زیر ۱۹ میلیون',
-  );
-  const [activePreset, setActivePreset] = useState<'party' | 'workation' | 'elderly' | null>(
-    'party',
-  );
+  const [queryText, setQueryText] = useState('');
+  const [compiledIntent, setCompiledIntent] = useState<CompiledIntentResponse | null>(null);
   const [villas, setVillas] = useState<RankedVilla[]>([]);
-  const [summary, setSummary] = useState<PipelineSummary | null>(null);
-  const [corridorGeoJson, setCorridorGeoJson] = useState<GeoJSON.FeatureCollection | null>(null);
+  const [nearMatches, setNearMatches] = useState<RankedVilla[]>([]);
+  const [subregionStats, setSubregionStats] = useState<SubregionStat[]>([]);
+  const [resolvedDates, setResolvedDates] = useState<ResolvedDatesInfo | null>(null);
   const [selectedVillaId, setSelectedVillaId] = useState<string | null>(null);
-  const [dossierVilla, setDossierVilla] = useState<RankedVilla | null>(null);
-  const [inspectorOpen, setInspectorOpen] = useState(false);
-  const [tookMs, setTookMs] = useState<number>(0);
+  const [dossierVillaId, setDossierVillaId] = useState<string | null>(null);
+  const [fetchedSingleState, setFetchedSingleState] = useState<{
+    id: string;
+    villa: RankedVilla | null;
+  }>({ id: '', villa: null });
+  const [isCompiling, setIsCompiling] = useState(false);
+  const [moreFiltersOpen, setMoreFiltersOpen] = useState(false);
+  const [urlHydrated, setUrlHydrated] = useState(false);
   const [lastFetch, setLastFetch] = useState<{ key: string; error: string | null }>({
     key: '',
     error: null,
   });
-  const [isCompiling, setIsCompiling] = useState(false);
 
   const requestKey = JSON.stringify(params);
   const isLoading = lastFetch.key !== requestKey;
   const errorMsg = lastFetch.error;
+
+  const activeDayType: StayDayType = params.dayType ?? (params.isWeekend ? 'weekend' : 'weekday');
+
+  // Hydrate full shareable search & open villa state from URL query string.
+  useEffect(() => {
+    const syncFromUrl = () => {
+      const parsed = parseParamsFromUrl(new URLSearchParams(window.location.search));
+      setScreen(parsed.screen);
+      setParams(parsed.params);
+      setQueryText(parsed.query);
+      setDossierVillaId(parsed.villaId);
+      setUrlHydrated(true);
+    };
+    syncFromUrl();
+    window.addEventListener('popstate', syncFromUrl);
+    return () => window.removeEventListener('popstate', syncFromUrl);
+  }, []);
+
+  // Keep shareable URL synchronized with active search filters & opened villa Drawer.
+  useEffect(() => {
+    if (!urlHydrated) return;
+    writeStateToUrl(screen, params, dossierVillaId, queryText, false);
+  }, [urlHydrated, screen, params, dossierVillaId, queryText]);
+
+  const navigateScreen = useCallback(
+    (nextScreen: 'home' | 'results', region?: string) => {
+      setScreen(nextScreen);
+      const nextParams =
+        nextScreen === 'home' ? params : { ...params, subregion: region, bbox: undefined };
+      writeStateToUrl(nextScreen, nextParams, dossierVillaId, queryText, true);
+    },
+    [params, dossierVillaId, queryText],
+  );
 
   useEffect(() => {
     document.documentElement.classList.toggle('torob-night', isNight);
   }, [isNight]);
 
   useEffect(() => {
-    void fetchCorridorOsmGeoJson()
-      .then(setCorridorGeoJson)
-      .catch(() => setCorridorGeoJson({ type: 'FeatureCollection', features: [] }));
-  }, []);
-
-  useEffect(() => {
     let cancelled = false;
-
     void searchVillas(params)
-      .then(({ data, tookMs: elapsed }) => {
+      .then(({ data }) => {
         if (cancelled) return;
         setVillas(data.villas);
-        setSummary(data.pipelineSummary);
-        setTookMs(elapsed);
+        setNearMatches(data.nearMatches ?? []);
+        setSubregionStats(data.subregionStats ?? []);
+        setResolvedDates(data.resolvedDates ?? null);
         setLastFetch({ key: requestKey, error: null });
         if (data.villas.length > 0) {
           setSelectedVillaId((prev) =>
@@ -82,7 +332,7 @@ export default function HomePage() {
         if (!cancelled) {
           setLastFetch({
             key: requestKey,
-            error: 'اتصال به سرویس API برقرار نشد. مطمئن شوید سرور NestJS روی پورت ۳۰۰۱ فعال است.',
+            error: 'اتصال به سرویس جستجو برقرار نشد. لطفاً وضعیت سرور را بررسی کنید.',
           });
         }
       });
@@ -92,244 +342,398 @@ export default function HomePage() {
     };
   }, [params, requestKey]);
 
+  // Keep opened Drawer synced with fresh evaluated pricing even when loaded directly via shared URL.
+  const matchedDrawerVilla =
+    (dossierVillaId
+      ? (villas.find((v) => v.publicId === dossierVillaId) ??
+        nearMatches.find((v) => v.publicId === dossierVillaId))
+      : null) ?? null;
+
+  useEffect(() => {
+    if (!dossierVillaId || matchedDrawerVilla) return;
+    let cancelled = false;
+    const targetId = dossierVillaId;
+    void fetchVillaById(targetId, {
+      guests: params.guests,
+      adults: params.adults,
+      childrenUnder5: params.childrenUnder5,
+      nights: params.nights,
+      isWeekend: params.isWeekend,
+      dayType: activeDayType,
+      checkIn: params.checkIn,
+      checkOut: params.checkOut,
+    })
+      .then((villa) => {
+        if (!cancelled) setFetchedSingleState({ id: targetId, villa });
+      })
+      .catch(() => {
+        if (!cancelled) setFetchedSingleState({ id: targetId, villa: null });
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [
+    dossierVillaId,
+    matchedDrawerVilla,
+    params.guests,
+    params.adults,
+    params.childrenUnder5,
+    params.nights,
+    params.isWeekend,
+    activeDayType,
+    params.checkIn,
+    params.checkOut,
+  ]);
+
+  const dossierVilla =
+    matchedDrawerVilla ??
+    (dossierVillaId && fetchedSingleState.id === dossierVillaId ? fetchedSingleState.villa : null);
+
   const updateParams = useCallback((patch: Partial<VillaSearchParams>) => {
-    setActivePreset(null);
     setParams((prev) => ({ ...prev, ...patch }));
   }, []);
 
-  const handleCompileSubmit = async (e: FormEvent) => {
+  const runNaturalSearch = useCallback(
+    async (raw: string) => {
+      const cleaned = raw.trim();
+      setScreen('results');
+      if (!cleaned) return;
+      setIsCompiling(true);
+      try {
+        const compiled = await compileNaturalIntent(cleaned);
+        setCompiledIntent(compiled);
+        setParams((prev) => ({
+          ...prev,
+          guests: compiled.guests,
+          adults: compiled.adults,
+          childrenUnder5: compiled.childrenUnder5,
+          nights: compiled.nights,
+          isWeekend: compiled.isWeekend,
+          dayType: compiled.dayType,
+          checkIn: compiled.checkIn ?? prev.checkIn,
+          checkOut: compiled.checkOut ?? prev.checkOut,
+          maxBudgetToman: compiled.maxBudgetToman,
+          subregion: compiled.subregion,
+          propertyType: compiled.propertyType,
+          vibe: compiled.vibe,
+          amenities: compiled.amenities.length > 0 ? compiled.amenities : undefined,
+          bbox: undefined,
+          requireVerifiedWarmPool: compiled.requireVerifiedWarmPool,
+          requireAsphaltRoad: compiled.requireAsphaltRoad,
+          requireSignal4g: compiled.requireSignal4g,
+          requireNoStairs: compiled.requireNoStairs,
+          onlyInstantBook: compiled.onlyInstantBook,
+          onlyVerifiedSafe: compiled.onlyVerifiedSafe,
+          minBedrooms: compiled.minBedrooms,
+        }));
+      } catch {
+        setLastFetch((prev) => ({
+          ...prev,
+          error: 'تحلیل متن جستجو با خطا مواجه شد؛ فیلترهای دستی همچنان فعال هستند.',
+        }));
+      } finally {
+        setIsCompiling(false);
+      }
+    },
+    [],
+  );
+
+  const handleCompileSubmit = (e: FormEvent) => {
     e.preventDefault();
-    if (!queryText.trim()) return;
-    setIsCompiling(true);
-    try {
-      const compiled = await compileNaturalIntent(queryText);
-      setActivePreset(null);
-      setParams((prev) => ({
-        ...prev,
-        guests: compiled.guests,
-        nights: compiled.nights,
-        isWeekend: compiled.isWeekend,
-        maxBudgetToman: compiled.maxBudgetToman,
-        subregion: compiled.subregion,
-        bbox: compiled.subregion && compiled.subregion !== prev.subregion ? undefined : prev.bbox,
-        requireVerifiedWarmPool: compiled.requireVerifiedWarmPool,
-        requireAsphaltRoad: compiled.requireAsphaltRoad,
-        requireSignal4g: compiled.requireSignal4g,
-        requireNoStairs: compiled.requireNoStairs,
-      }));
-    } catch {
-      setLastFetch({
-        key: requestKey,
-        error: 'تحلیل نیت فارسی با خطای شبکه مواجه شد؛ لطفاً اتصال API را بررسی کنید.',
-      });
-    } finally {
-      setIsCompiling(false);
-    }
+    void runNaturalSearch(queryText);
   };
 
-  const applyPreset = (preset: 'party' | 'workation' | 'elderly') => {
-    setActivePreset(preset);
-    if (preset === 'party') {
-      setQueryText(
-        '۶ نفریم پنجشنبه و جمعه، استخر آبگرم واقعی، مسیر آسفالت بدون خاکی و زیر ۱۹ میلیون',
-      );
-      setParams(DEFAULT_PARAMS);
-    } else if (preset === 'workation') {
-      setQueryText('۳ نفر وسط هفته برای دورکاری، اینترنت ۴G پایدار و برق بدون قطعی');
-      setParams({
-        guests: 3,
-        nights: 2,
-        isWeekend: false,
-        maxBudgetToman: 14_000_000,
-        subregion: undefined,
-        bbox: undefined,
-        sortMode: 'smart',
-        requireVerifiedWarmPool: true,
-        requireAsphaltRoad: true,
-        requireSignal4g: true,
-        requireNoStairs: false,
-      });
-    } else {
-      setQueryText('۵ نفر خانوادگی همراه سالمند، ویلای همکف بدون پله و آسفالت تا پارکینگ');
-      setParams({
-        guests: 5,
-        nights: 2,
-        isWeekend: true,
-        maxBudgetToman: 18_000_000,
-        subregion: undefined,
-        bbox: undefined,
-        sortMode: 'smart',
-        requireVerifiedWarmPool: true,
-        requireAsphaltRoad: true,
-        requireSignal4g: false,
-        requireNoStairs: true,
-      });
-    }
+  const handleQuickPrompt = (prompt: string) => {
+    setQueryText(prompt);
+    void runNaturalSearch(prompt);
   };
+
+  const handlePickSubregion = useCallback(
+    (subregion?: string) => {
+      setCompiledIntent(null);
+      setParams((prev) => ({ ...prev, subregion, bbox: undefined }));
+      navigateScreen('results', subregion);
+    },
+    [navigateScreen],
+  );
+
+  const handlePickCategory = (category: PropertyType | 'all') => {
+    setCompiledIntent(null);
+    setParams({
+      ...DEFAULT_PARAMS,
+      propertyType: category === 'all' ? undefined : category,
+    });
+    setScreen('results');
+  };
+
+  const handleResetFilters = () => {
+    setCompiledIntent(null);
+    setQueryText('');
+    setParams(DEFAULT_PARAMS);
+  };
+
+  const handleResetAdvancedFilters = () => {
+    setParams((prev) => ({
+      ...prev,
+      propertyType: undefined,
+      minBedrooms: undefined,
+      amenities: undefined,
+      onlyVerifiedSafe: false,
+      requireAsphaltRoad: false,
+      requireNoStairs: false,
+      requireSignal4g: false,
+    }));
+  };
+
+  const extraAmenitiesCount = (params.amenities ?? []).filter(
+    (a) => a !== 'jacuzzi' && a !== 'billiards',
+  ).length;
+  const advancedFiltersCount =
+    (params.propertyType && params.propertyType !== 'cabin' ? 1 : 0) +
+    (params.minBedrooms ? 1 : 0) +
+    (params.onlyVerifiedSafe ? 1 : 0) +
+    (params.requireAsphaltRoad ? 1 : 0) +
+    (params.requireNoStairs ? 1 : 0) +
+    extraAmenitiesCount;
+
+  const handleOpenDossier = useCallback((villa: RankedVilla) => {
+    setDossierVillaId(villa.publicId);
+  }, []);
 
   return (
-    <div className="min-h-screen flex flex-col">
+    <div
+      className={
+        screen === 'results'
+          ? 'h-screen flex flex-col overflow-hidden'
+          : 'min-h-screen flex flex-col'
+      }
+    >
       <TorobHeader
         isNight={isNight}
-        onToggleTheme={() => setIsNight((n) => !n)}
-        onOpenInspector={() => setInspectorOpen(true)}
-      />
-
-      <IntentSearchRibbon
+        showSearch={screen === 'results'}
         queryText={queryText}
+        isCompiling={isCompiling}
+        subregionStats={subregionStats}
         onQueryTextChange={setQueryText}
         onCompileSubmit={handleCompileSubmit}
-        isCompiling={isCompiling}
-        params={params}
-        onUpdateParams={updateParams}
-        onApplyPreset={applyPreset}
-        activePreset={activePreset}
+        onQuickPrompt={handleQuickPrompt}
+        onSelectRegion={handlePickSubregion}
+        onGoHome={() => navigateScreen('home')}
+        onToggleTheme={() => setIsNight((n) => !n)}
       />
 
-      <div className="max-w-[1440px] w-full mx-auto px-4 sm:px-8 flex-1">
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-7">
-          {viewMode === 'split' && (
-            <main className="lg:col-span-7 py-5">
-              <div className="pb-4 border-b border-[var(--t-border-divider)] flex flex-wrap items-baseline justify-between gap-2">
-                <div>
-                  <h1 className="text-lg sm:text-xl font-bold m-0 tabular-fa">
-                    {toFaDigits(villas.length)} ویلای یکتا آماده مقایسه در محور کردان
-                  </h1>
-                  {summary && (
-                    <p className="text-xs text-[var(--t-text-sec)] m-0 mt-1 tabular-fa">
-                      پالایش از {toFaDigits(summary.metrics.rawListingsCrawled)} آگهی خام (دقت ادغام{' '}
-                      {toFaDigits((summary.metrics.entityResolutionPrecision * 100).toFixed(1))}٪ و{' '}
-                      {toFaDigits(summary.osmWaysCount)} معبر واقعی OpenStreetMap)
-                    </p>
-                  )}
-                </div>
-                <span className="text-xs text-[var(--t-text-sec)] tabular-fa">
-                  محاسبه قطعی API: {toFaDigits(tookMs.toFixed(1))} میلی‌ثانیه
+      {screen === 'home' ? (
+        <HomeHeroView
+          queryText={queryText}
+          isCompiling={isCompiling}
+          villas={villas}
+          subregionStats={subregionStats}
+          guests={params.guests}
+          nights={params.nights}
+          dayType={activeDayType}
+          jalaliRangeLabel={resolvedDates?.jalaliRangeLabel}
+          onQueryTextChange={setQueryText}
+          onSubmitSearch={handleCompileSubmit}
+          onQuickPrompt={handleQuickPrompt}
+          onPickSubregion={handlePickSubregion}
+          onPickCategory={handlePickCategory}
+          onOpenDossier={handleOpenDossier}
+        />
+      ) : (
+        <>
+          <SearchFilterBar
+            params={params}
+            subregionStats={subregionStats}
+            compiledIntent={compiledIntent}
+            advancedFiltersCount={advancedFiltersCount}
+            onOpenMoreFilters={() => setMoreFiltersOpen(true)}
+            onUpdateParams={updateParams}
+            onClearIntent={handleResetFilters}
+          />
+
+          {/* Full-Viewport Edge-to-Edge Split Screen */}
+          <div className="flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-12">
+            <main
+              className={`${
+                mobilePane === 'map'
+                  ? 'hidden'
+                  : mapExpanded
+                    ? 'block lg:hidden'
+                    : 'block lg:col-span-7 xl:col-span-7'
+              } h-full overflow-y-auto px-4 sm:px-6 py-4 space-y-3.5 border-e border-[var(--t-border-divider)]`}
+            >
+              <div className="flex flex-wrap items-baseline justify-between gap-2">
+                <h1 className="text-sm sm:text-base font-extrabold text-[var(--t-text-main)] m-0 tabular-fa">
+                  {toFaDigits(villas.length)} اقامتگاه منطبق در{' '}
+                  {params.subregion ? `محدوده ${params.subregion}` : 'محور کردان و سهیلیه'}
+                </h1>
+                <span className="text-xs text-[var(--t-text-sec)]">
+                  قیمت نهایی با نفر اضافه و کارمزد
                 </span>
               </div>
 
+              {isCompiling && (
+                <div className="p-3 rounded-xl bg-[var(--t-action-red-soft-bg)] text-[var(--t-action-red-soft-text)] text-xs font-medium">
+                  در حال اعمال فیلترها...
+                </div>
+              )}
+
               {params.sortMode === 'bait_trap' && (
-                <div className="my-4 p-3.5 rounded-lg bg-[var(--t-status-critical-bg)] border-s-2 border-[var(--t-action-red-bg)] text-xs text-[var(--t-status-critical-text)]">
-                  <strong>حالت شبیه‌ساز تله سایت‌های سنتی فعال است:</strong> ترتیب زیر بر اساس کمترین
-                  نرخ پایه تبلیغاتی است و نشان می‌دهد ارزان‌ترین ویترین چگونه با ظرفیت پایه مصنوعی ۲
-                  نفر و کارمزد ۷.۵٪ به گران‌ترین پرداختی تبدیل می‌شود.
+                <div className="p-3 rounded-xl bg-[var(--t-status-critical-bg)] border border-[var(--t-color-brand-red)]/20 text-xs text-[var(--t-status-critical-text)] leading-relaxed">
+                  مرتب‌سازی بر اساس قیمت پایه تبلیغاتی (بدون نفر اضافه و کارمزد).
                 </div>
               )}
 
               {errorMsg && (
-                <div className="my-4 p-4 rounded-lg bg-[var(--t-status-critical-bg)] text-[var(--t-status-critical-text)] text-xs">
+                <div className="p-4 rounded-2xl bg-[var(--t-status-critical-bg)] text-[var(--t-status-critical-text)] text-xs">
                   {errorMsg}
                 </div>
               )}
 
               {isLoading && villas.length === 0 ? (
-                <div className="py-12 text-center text-sm text-[var(--t-text-sec)]">
-                  در حال محاسبه قیمت کل واقعی و بارگذاری هندسه مکانی...
+                <div className="space-y-3">
+                  {[1, 2, 3].map((n) => (
+                    <div
+                      key={n}
+                      className="h-44 rounded-2xl bg-[var(--t-bg-fog)] border border-[var(--t-border-divider)] animate-pulse"
+                    />
+                  ))}
                 </div>
-              ) : !isLoading && !errorMsg && villas.length === 0 ? (
-                <div className="my-6 p-6 rounded-xl bg-[var(--t-bg-bright)] border border-[var(--t-border-divider)] text-center space-y-3">
-                  <p className="text-sm font-semibold text-[var(--t-text-main)] m-0">
-                    ویلایی با این ترکیب ظرفیت، محدوده یا کادر نقشه پیدا نشد.
+              ) : !isLoading && !errorMsg && villas.length === 0 && nearMatches.length === 0 ? (
+                <div className="p-8 rounded-2xl bg-[var(--t-bg-fog)] border border-[var(--t-border-divider)] text-center space-y-3">
+                  <p className="text-sm font-bold text-[var(--t-text-main)] m-0">
+                    اقامتگاهی با این فیلترها پیدا نشد.
+                  </p>
+                  <p className="text-xs text-[var(--t-text-sec)] m-0">
+                    فیلترها را تغییر دهید یا محدوده نقشه را جابه‌جا کنید.
                   </p>
                   <button
                     type="button"
-                    onClick={() => applyPreset('party')}
-                    style={{ background: 'var(--t-action-red-bg-gradient)' }}
-                    className="cursor-pointer px-4 py-2 rounded-lg text-white text-xs font-semibold"
+                    onClick={handleResetFilters}
+                    className="cursor-pointer h-9 px-4 rounded-xl bg-[var(--t-action-red-bg)] text-white text-xs font-bold"
                   >
-                    بازنشانی فیلترها و نمایش همه محور کردان
+                    نمایش همه اقامتگاه‌ها
                   </button>
                 </div>
               ) : (
-                <div>
+                <div className="space-y-3 pb-16 lg:pb-6">
                   {villas.map((v) => (
-                    <VillaComparisonRow
+                    <VillaCard
                       key={v.publicId}
                       villa={v}
                       nights={params.nights}
                       guests={params.guests}
                       isSelected={selectedVillaId === v.publicId}
                       onHover={setSelectedVillaId}
-                      onOpenDossier={setDossierVilla}
+                      onOpenDossier={handleOpenDossier}
                     />
                   ))}
+
+                  {nearMatches.length > 0 && (
+                    <section className="pt-4 space-y-3">
+                      <div className="flex items-center justify-between gap-2 pb-2 border-b border-[var(--t-border-divider)]">
+                        <h2 className="text-sm font-extrabold text-[var(--t-text-main)] m-0">
+                          گزینه‌های نزدیک به جستجو
+                        </h2>
+                        <button
+                          type="button"
+                          onClick={handleResetFilters}
+                          className="cursor-pointer text-xs font-bold text-[var(--t-color-brand-red)] shrink-0"
+                        >
+                          حذف فیلترها
+                        </button>
+                      </div>
+                      {nearMatches.map((v) => (
+                        <VillaCard
+                          key={`near:${v.publicId}`}
+                          villa={v}
+                          nights={params.nights}
+                          guests={params.guests}
+                          isSelected={selectedVillaId === v.publicId}
+                          onHover={setSelectedVillaId}
+                          onOpenDossier={handleOpenDossier}
+                        />
+                      ))}
+                    </section>
+                  )}
                 </div>
               )}
             </main>
-          )}
 
-          <aside
-            className={`${
-              viewMode === 'map' ? 'lg:col-span-12 block' : 'hidden lg:block lg:col-span-5'
-            } py-5`}
-          >
-            <div
-              className="sticky top-5"
-              style={{ height: 'calc(100vh - 140px)', minHeight: '520px' }}
+            <aside
+              className={`${
+                mobilePane === 'list' ? 'hidden lg:block' : 'block'
+              } ${mapExpanded ? 'lg:col-span-12' : 'lg:col-span-5 xl:col-span-5'} h-full min-h-0`}
             >
               <KordanMapLibrePane
-                villas={villas}
-                corridorGeoJson={corridorGeoJson}
+                villas={villas.length > 0 ? villas : nearMatches}
+                subregionStats={subregionStats}
                 selectedVillaId={selectedVillaId}
                 subregion={params.subregion}
                 isNight={isNight}
-                onSelectVilla={setDossierVilla}
+                isExpanded={mapExpanded}
+                onToggleExpand={() => setMapExpanded((e) => !e)}
+                onOpenDossier={handleOpenDossier}
                 onHoverVilla={setSelectedVillaId}
+                onSelectSubregion={handlePickSubregion}
                 onApplyBboxFilter={(bbox) => updateParams({ bbox })}
                 hasActiveBbox={Boolean(params.bbox)}
               />
-            </div>
-          </aside>
-        </div>
-      </div>
+            </aside>
+          </div>
 
-      {/* Torob Liquid-Glass Segmented View Switcher (--t-segment-rail / --t-segment-lens) */}
-      <nav
-        aria-label="تغییر نمای صفحه"
-        className="fixed bottom-5 inset-x-0 z-30 flex justify-center pointer-events-none"
-      >
-        <div
-          style={{ background: 'var(--t-segment-rail)' }}
-          className="pointer-events-auto p-1 rounded-full border border-[var(--t-border-default)] backdrop-blur-md flex items-center gap-1"
-        >
-          <button
-            type="button"
-            onClick={() => setViewMode('split')}
-            style={
-              viewMode === 'split'
-                ? { background: 'var(--t-segment-lens)', boxShadow: 'var(--t-segment-lens-shadow)' }
-                : undefined
-            }
-            className="cursor-pointer h-9 px-4 rounded-full text-xs font-semibold text-[var(--t-text-main)]"
+          {/* Mobile List/Map Toggle Pill */}
+          <nav
+            aria-label="تغییر نمای موبایل"
+            className="lg:hidden fixed bottom-5 inset-x-0 z-30 flex justify-center pointer-events-none"
           >
-            فهرست و نقشه
-          </button>
-          <button
-            type="button"
-            onClick={() => setViewMode('map')}
-            style={
-              viewMode === 'map'
-                ? { background: 'var(--t-segment-lens)', boxShadow: 'var(--t-segment-lens-shadow)' }
-                : undefined
-            }
-            className="cursor-pointer h-9 px-4 rounded-full text-xs font-semibold text-[var(--t-text-main)]"
-          >
-            نقشه کامل GIS
-          </button>
-        </div>
-      </nav>
+            <div
+              style={{ boxShadow: 'var(--t-shadow-lg)' }}
+              className="pointer-events-auto p-1 rounded-full bg-[var(--t-ink-active-bg)] text-[var(--t-ink-active-fg)] flex items-center gap-1"
+            >
+              <button
+                type="button"
+                onClick={() => setMobilePane('list')}
+                className={`cursor-pointer h-9 px-4 rounded-full text-xs font-bold flex items-center gap-1.5 ${
+                  mobilePane === 'list'
+                    ? 'bg-[var(--t-bg-fog)] text-[var(--t-text-main)]'
+                    : 'opacity-80'
+                }`}
+              >
+                <List className="w-3.5 h-3.5" aria-hidden="true" />
+                <span>فهرست</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setMobilePane('map')}
+                className={`cursor-pointer h-9 px-4 rounded-full text-xs font-bold flex items-center gap-1.5 ${
+                  mobilePane === 'map'
+                    ? 'bg-[var(--t-bg-fog)] text-[var(--t-text-main)]'
+                    : 'opacity-80'
+                }`}
+              >
+                <MapIcon className="w-3.5 h-3.5" aria-hidden="true" />
+                <span>نقشه</span>
+              </button>
+            </div>
+          </nav>
+        </>
+      )}
+
+      <MoreFiltersModal
+        open={moreFiltersOpen}
+        params={params}
+        matchedCount={villas.length}
+        onUpdateParams={updateParams}
+        onResetAdvanced={handleResetAdvancedFilters}
+        onClose={() => setMoreFiltersOpen(false)}
+      />
 
       <VillaDossierDrawer
         villa={dossierVilla}
-        nights={params.nights}
-        guests={params.guests}
-        onClose={() => setDossierVilla(null)}
-      />
-
-      <TechInspectorDialog
-        open={inspectorOpen}
-        summary={summary}
-        onClose={() => setInspectorOpen(false)}
+        params={params}
+        onUpdateParams={updateParams}
+        onClose={() => setDossierVillaId(null)}
       />
     </div>
   );

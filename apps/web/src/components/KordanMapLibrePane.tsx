@@ -1,127 +1,271 @@
 'use client';
 
-import maplibregl from 'maplibre-gl';
-import { useEffect, useRef, useState } from 'react';
-
-import { fetchVillaIntersection } from '@/lib/api-client';
-import { formatShortMillion, toFaDigits } from '@/lib/format-fa';
-import type { RankedVilla } from '@/lib/types';
 import {
-  buildTorobVectorStyle,
+  Check,
+  Compass,
+  Layers,
+  Map as MapIcon,
+  Maximize2,
+  Minimize2,
+  Minus,
+  Plus,
+  RotateCcw,
+  Star,
+  X,
+} from 'lucide-react';
+import maplibregl from 'maplibre-gl';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import Supercluster from 'supercluster';
+
+import { fetchVillaApproximateZone } from '@/lib/api-client';
+import {
+  formatMapPrice,
+  formatMillionLabel,
+  formatToman,
+  PLATFORM_LABEL,
+  PROPERTY_TYPE_LABEL,
+  toFaDigits,
+} from '@/lib/format-fa';
+import type { RankedVilla, SubregionStat } from '@/lib/types';
+import { buildTerritoryGeoJson, KORDAN_NEIGHBORHOODS } from '@/map/kordan-neighborhoods';
+import {
+  attachTorobOverlayLayers,
+  ensurePersianRtlPlugin,
   ensurePmtilesProtocol,
   KORDAN_DEFAULT_CENTER,
   KORDAN_DEFAULT_ZOOM,
+  loadTorobAlborzStyle,
+  type MapLayerMode,
   SUBREGION_CAMERA,
-  SUBREGION_LABELS,
 } from '@/map/torob-maplibre-style';
 
 interface KordanMapLibrePaneProps {
   villas: RankedVilla[];
-  corridorGeoJson: GeoJSON.FeatureCollection | null;
+  subregionStats: SubregionStat[];
   selectedVillaId: string | null;
   subregion?: string;
   isNight: boolean;
-  onSelectVilla: (villa: RankedVilla) => void;
+  isExpanded?: boolean;
+  onToggleExpand?: () => void;
+  onOpenDossier: (villa: RankedVilla) => void;
   onHoverVilla: (publicId: string) => void;
+  onSelectSubregion: (subregion?: string) => void;
   onApplyBboxFilter: (bbox: [number, number, number, number] | undefined) => void;
   hasActiveBbox: boolean;
 }
 
+interface VillaPointProps {
+  villaId: string;
+  minPrice: number;
+}
+
+interface ClusterAggregateProps {
+  minPrice: number;
+}
+
 export function KordanMapLibrePane({
   villas,
-  corridorGeoJson,
+  subregionStats,
   selectedVillaId,
   subregion,
   isNight,
-  onSelectVilla,
+  isExpanded = false,
+  onToggleExpand,
+  onOpenDossier,
   onHoverVilla,
+  onSelectSubregion,
   onApplyBboxFilter,
   hasActiveBbox,
 }: KordanMapLibrePaneProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<maplibregl.Map | null>(null);
   const isNightRef = useRef(isNight);
+  const layerModeRef = useRef<MapLayerMode>('map');
+  const subregionRef = useRef(subregion);
+  const autoSearchRef = useRef(false);
+  const programmaticMoveRef = useRef(false);
+  const lastMarkerClickAtRef = useRef(0);
+  const onApplyBboxRef = useRef(onApplyBboxFilter);
+  const onSelectSubregionRef = useRef(onSelectSubregion);
+  const onHoverVillaRef = useRef(onHoverVilla);
   const markersRef = useRef<maplibregl.Marker[]>([]);
-  const labelMarkersRef = useRef<maplibregl.Marker[]>([]);
   const intersectionCacheRef = useRef<Map<string, GeoJSON.FeatureCollection>>(new Map());
+
   const [styleReadyTick, setStyleReadyTick] = useState(0);
-  const [showUnpaved, setShowUnpaved] = useState(true);
-  const [activeReduction, setActiveReduction] = useState<string | null>(null);
+  const [viewportTick, setViewportTick] = useState(0);
+  const [hoveredSubregion, setHoveredSubregion] = useState<string | null>(null);
+  const [previewVilla, setPreviewVilla] = useState<RankedVilla | null>(null);
+  const [visitedIds, setVisitedIds] = useState<Set<string>>(() => new Set());
+  const [autoSearchOnMove, setAutoSearchOnMove] = useState(false);
+  const [layerMode, setLayerMode] = useState<MapLayerMode>('map');
 
   useEffect(() => {
     isNightRef.current = isNight;
-  }, [isNight]);
+    layerModeRef.current = layerMode;
+    subregionRef.current = subregion;
+    autoSearchRef.current = autoSearchOnMove;
+    onApplyBboxRef.current = onApplyBboxFilter;
+    onSelectSubregionRef.current = onSelectSubregion;
+    onHoverVillaRef.current = onHoverVilla;
+  }, [
+    isNight,
+    layerMode,
+    subregion,
+    autoSearchOnMove,
+    onApplyBboxFilter,
+    onSelectSubregion,
+    onHoverVilla,
+  ]);
 
-  // Create the MapLibre instance once when the OSM corridor GeoJSON arrives.
+  // Resize MapLibre cleanly when toggling expanded/split view
   useEffect(() => {
-    if (!containerRef.current || !corridorGeoJson) return;
+    const map = mapRef.current;
+    if (!map) return;
+    const id = window.setTimeout(() => map.resize(), 60);
+    return () => window.clearTimeout(id);
+  }, [isExpanded]);
+
+  const villaById = useMemo(() => new Map(villas.map((v) => [v.publicId, v])), [villas]);
+
+  // Price-aware Supercluster: every cluster knows the cheapest real total inside it
+  const clusterIndex = useMemo(() => {
+    const sc = new Supercluster<VillaPointProps, ClusterAggregateProps>({
+      radius: 72,
+      maxZoom: 14,
+      minPoints: 2,
+      map: (props) => ({ minPrice: props.minPrice }),
+      reduce: (acc, props) => {
+        if (props.minPrice < acc.minPrice) acc.minPrice = props.minPrice;
+      },
+    });
+    sc.load(
+      villas.map((v) => ({
+        type: 'Feature' as const,
+        properties: {
+          villaId: v.publicId,
+          minPrice: v.winningOffer.pricing.realTotalToman,
+        },
+        geometry: {
+          type: 'Point' as const,
+          coordinates: [v.centroidLng, v.centroidLat],
+        },
+      })),
+    );
+    return sc;
+  }, [villas]);
+
+  const emitCurrentBounds = useCallback(() => {
+    const map = mapRef.current;
+    if (!map) return;
+    const b = map.getBounds();
+    onApplyBboxRef.current([b.getWest(), b.getSouth(), b.getEast(), b.getNorth()]);
+  }, []);
+
+  // Mount MapLibre once with light/night basemap styling
+  useEffect(() => {
+    if (!containerRef.current) return;
+    let disposed = false;
     ensurePmtilesProtocol();
+    ensurePersianRtlPlugin();
 
-    const map = new maplibregl.Map({
-      container: containerRef.current,
-      style: buildTorobVectorStyle(isNightRef.current, corridorGeoJson),
-      center: KORDAN_DEFAULT_CENTER,
-      zoom: KORDAN_DEFAULT_ZOOM,
-      attributionControl: false,
+    void loadTorobAlborzStyle(isNightRef.current, layerModeRef.current).then((themedStyle) => {
+      if (disposed || !containerRef.current) return;
+
+      const initCam = subregionRef.current ? SUBREGION_CAMERA[subregionRef.current] : undefined;
+      const map = new maplibregl.Map({
+        container: containerRef.current,
+        style: themedStyle,
+        center: initCam ? initCam.center : KORDAN_DEFAULT_CENTER,
+        zoom: initCam ? initCam.zoom : KORDAN_DEFAULT_ZOOM,
+        attributionControl: false,
+      });
+
+      map.on('style.load', () => {
+        if (disposed) return;
+        attachTorobOverlayLayers(map, isNightRef.current, subregionRef.current, null);
+        setStyleReadyTick((t) => t + 1);
+        setViewportTick((t) => t + 1);
+      });
+
+      map.on('moveend', () => {
+        if (disposed) return;
+        setViewportTick((t) => t + 1);
+        if (programmaticMoveRef.current) {
+          programmaticMoveRef.current = false;
+          return;
+        }
+        if (autoSearchRef.current) {
+          const b = map.getBounds();
+          onApplyBboxRef.current([b.getWest(), b.getSouth(), b.getEast(), b.getNorth()]);
+        }
+      });
+
+      map.on('mousemove', 'neighborhoods-fill', (e) => {
+        const name = e.features?.[0]?.properties?.name as string | undefined;
+        if (name) setHoveredSubregion(name);
+      });
+
+      map.on('mouseleave', 'neighborhoods-fill', () => {
+        setHoveredSubregion(null);
+      });
+
+      // Clicking map background closes preview card; never interferes with marker clicks
+      map.on('click', () => {
+        if (Date.now() - lastMarkerClickAtRef.current < 180) return;
+        setPreviewVilla(null);
+      });
+
+      mapRef.current = map;
     });
-    map.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'top-left');
-
-    const bumpStyleReady = () => setStyleReadyTick((tick) => tick + 1);
-    map.on('load', bumpStyleReady);
-    map.on('style.load', bumpStyleReady);
-
-    // Lightweight browser-shaped RTL Persian neighborhood labels (zero external glyph CDN).
-    const labels: maplibregl.Marker[] = SUBREGION_LABELS.map((item) => {
-      const el = document.createElement('span');
-      el.className =
-        'pointer-events-none select-none px-1.5 py-0.5 rounded text-[11px] font-bold text-[var(--t-text-sec)] bg-[var(--t-bg-fog)]/75 border border-[var(--t-border-divider)]';
-      el.textContent = item.name;
-      return new maplibregl.Marker({ element: el, anchor: 'center' })
-        .setLngLat(item.lngLat)
-        .addTo(map);
-    });
-    labelMarkersRef.current = labels;
-    mapRef.current = map;
 
     return () => {
+      disposed = true;
       markersRef.current.forEach((m) => m.remove());
       markersRef.current = [];
-      labelMarkersRef.current.forEach((m) => m.remove());
-      labelMarkersRef.current = [];
-      map.remove();
+      mapRef.current?.remove();
       mapRef.current = null;
     };
-  }, [corridorGeoJson]);
+  }, []);
 
-  // Switch Light/Night palette in place without destroying the map instance or losing camera state.
+  // Theme or map/satellite layer switch without recreating the map
+  const prevStyleKeyRef = useRef(`${isNight}:${layerMode}`);
   useEffect(() => {
+    const nextKey = `${isNight}:${layerMode}`;
+    if (prevStyleKeyRef.current === nextKey) return;
+    prevStyleKeyRef.current = nextKey;
     const map = mapRef.current;
-    if (!map || !corridorGeoJson) return;
-    map.setStyle(buildTorobVectorStyle(isNight, corridorGeoJson));
-  }, [isNight, corridorGeoJson]);
+    if (!map) return;
+    void loadTorobAlborzStyle(isNight, layerMode).then((themedStyle) => {
+      mapRef.current?.setStyle(themedStyle);
+    });
+  }, [isNight, layerMode]);
 
-  // Sync unpaved track visibility on both toggle and style reloads.
-  useEffect(() => {
-    const map = mapRef.current;
-    if (!map || styleReadyTick === 0) return;
-    if (map.getLayer('osm-unpaved-tracks')) {
-      map.setLayoutProperty('osm-unpaved-tracks', 'visibility', showUnpaved ? 'visible' : 'none');
-    }
-  }, [showUnpaved, styleReadyTick]);
-
-  // Fly smoothly to chosen subregion or reset to full corridor when cleared.
+  // Sync territory highlight layer
   useEffect(() => {
     const map = mapRef.current;
     if (!map || styleReadyTick === 0) return;
+    const src = map.getSource('kordan-neighborhoods') as maplibregl.GeoJSONSource | undefined;
+    src?.setData(buildTerritoryGeoJson(subregion, hoveredSubregion));
+  }, [subregion, hoveredSubregion, styleReadyTick]);
+
+  // Fly smoothly ONLY when the user picks/clears a subregion
+  const lastFlownSubregionRef = useRef<string | undefined>(subregion);
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || styleReadyTick === 0) return;
+    if (lastFlownSubregionRef.current === subregion) return;
+    lastFlownSubregionRef.current = subregion;
+
     const cam = subregion ? SUBREGION_CAMERA[subregion] : undefined;
-    if (cam) {
-      map.flyTo({ center: cam.center, zoom: cam.zoom, duration: 550 });
-    } else {
-      map.flyTo({ center: KORDAN_DEFAULT_CENTER, zoom: KORDAN_DEFAULT_ZOOM, duration: 550 });
-    }
+    programmaticMoveRef.current = true;
+    map.flyTo({
+      center: cam ? cam.center : KORDAN_DEFAULT_CENTER,
+      zoom: cam ? cam.zoom : KORDAN_DEFAULT_ZOOM,
+      duration: 500,
+    });
   }, [subregion, styleReadyTick]);
 
-  // Render villa price + arbitrage pins whenever villas, selection, or map readiness change.
+  // Render price+rating markers and clusters (keep transforms off MapLibre's outer element)
   useEffect(() => {
     const map = mapRef.current;
     if (!map || styleReadyTick === 0) return;
@@ -129,134 +273,455 @@ export function KordanMapLibrePane({
     markersRef.current.forEach((m) => m.remove());
     markersRef.current = [];
 
-    for (const villa of villas) {
-      const btn = document.createElement('button');
-      btn.type = 'button';
-      const isSelected = villa.publicId === selectedVillaId;
-      const priceLabel = formatShortMillion(villa.winningOffer.pricing.realTotalToman);
-      btn.setAttribute('aria-label', `${villa.canonicalTitle} — ${priceLabel}`);
-      btn.className = `cursor-pointer flex items-stretch overflow-hidden rounded-md border text-xs font-bold shadow-sm tabular-fa transition-colors ${
-        isSelected
-          ? 'bg-[var(--t-action-blue-bg)] text-white border-[var(--t-action-blue-bg)] z-20'
-          : 'bg-[var(--t-bg-fog)] text-[var(--t-text-main)] border-[var(--t-border-default)] z-10'
-      }`;
+    const bounds = map.getBounds();
+    const zoom = Math.floor(map.getZoom());
+    const clusters = clusterIndex.getClusters(
+      [
+        bounds.getWest() - 0.05,
+        bounds.getSouth() - 0.05,
+        bounds.getEast() + 0.05,
+        bounds.getNorth() + 0.05,
+      ],
+      zoom,
+    );
 
-      const priceSpan = document.createElement('span');
-      priceSpan.className = 'px-2 py-1';
-      priceSpan.textContent = priceLabel;
-      btn.appendChild(priceSpan);
+    for (const feat of clusters) {
+      const [lng, lat] = feat.geometry.coordinates;
+      const props = feat.properties as {
+        cluster?: boolean;
+        cluster_id?: number;
+        point_count?: number;
+        minPrice?: number;
+        villaId?: string;
+      };
 
-      if (villa.arbitrageSavingToman >= 200_000 && villa.arbitrageSavingPct > 0) {
-        const badge = document.createElement('span');
-        badge.className =
-          'px-1.5 py-1 bg-[var(--t-action-red-bg)] text-white text-[11px] font-semibold';
-        badge.dir = 'ltr';
-        badge.textContent = `-${toFaDigits(villa.arbitrageSavingPct)}%`;
-        btn.appendChild(badge);
+      const wrapper = document.createElement('div');
+      wrapper.style.zIndex = '10';
+
+      if (props.cluster && props.cluster_id != null && props.point_count != null) {
+        const count = props.point_count;
+        const minLabel = props.minPrice ? formatMapPrice(props.minPrice) : '';
+        wrapper.style.zIndex = '20';
+
+        // Cluster pill: count badge + minimum real price
+        const inner = document.createElement('button');
+        inner.type = 'button';
+        inner.setAttribute('aria-label', `${toFaDigits(count)} اقامتگاه از ${minLabel}`);
+        inner.style.boxShadow = '0 4px 14px rgba(15, 23, 42, 0.24)';
+        inner.className =
+          'tv-pin-inner cursor-pointer flex items-center gap-1.5 ps-1 pe-2.5 py-1 rounded-full bg-[#171A21] text-white ring-2 ring-white/90 text-xs font-bold tabular-fa whitespace-nowrap';
+
+        const countBadge = document.createElement('span');
+        countBadge.className =
+          'min-w-[22px] h-[22px] px-1.5 rounded-full bg-[#D73948] text-white text-[11px] font-extrabold inline-flex items-center justify-center';
+        countBadge.textContent = toFaDigits(count);
+
+        const priceSpan = document.createElement('span');
+        priceSpan.className = 'text-[11px] font-semibold tracking-normal';
+        priceSpan.textContent = `از ${minLabel}`;
+
+        inner.appendChild(countBadge);
+        inner.appendChild(priceSpan);
+        wrapper.appendChild(inner);
+
+        const clusterId = props.cluster_id;
+        inner.addEventListener('click', (ev) => {
+          ev.stopPropagation();
+          lastMarkerClickAtRef.current = Date.now();
+          const leaves = clusterIndex.getLeaves(clusterId, 100);
+          if (leaves.length >= 2) {
+            const box = new maplibregl.LngLatBounds();
+            for (const leaf of leaves) {
+              box.extend(leaf.geometry.coordinates as [number, number]);
+            }
+            programmaticMoveRef.current = true;
+            map.fitBounds(box, { padding: 80, maxZoom: 14.5, duration: 480 });
+          } else {
+            programmaticMoveRef.current = true;
+            map.easeTo({
+              center: [lng, lat],
+              zoom: Math.min(15, map.getZoom() + 1.8),
+              duration: 420,
+            });
+          }
+        });
+
+        const marker = new maplibregl.Marker({ element: wrapper, anchor: 'center' })
+          .setLngLat([lng, lat])
+          .addTo(map);
+        markersRef.current.push(marker);
+      } else if (props.villaId) {
+        const villa = villaById.get(props.villaId);
+        if (!villa) continue;
+
+        const isSelected =
+          villa.publicId === selectedVillaId || villa.publicId === previewVilla?.publicId;
+        const isVisited = !isSelected && visitedIds.has(villa.publicId);
+        const priceLabel = formatMapPrice(villa.winningOffer.pricing.realTotalToman);
+        const ratingLabel = toFaDigits(villa.bayesianRating.toFixed(1).replace('.', '٫'));
+        wrapper.style.zIndex = isSelected ? '35' : isVisited ? '12' : '16';
+
+        const inner = document.createElement('button');
+        inner.type = 'button';
+        inner.setAttribute('aria-label', `${villa.canonicalTitle} — ${priceLabel}`);
+        inner.style.boxShadow = isSelected
+          ? '0 6px 18px rgba(215, 57, 72, 0.36)'
+          : '0 2px 8px rgba(15, 23, 42, 0.14)';
+        inner.className = `tv-pin-inner cursor-pointer relative flex items-center gap-1.5 px-2.5 py-1 rounded-full border text-xs font-extrabold tabular-fa whitespace-nowrap ${
+          isSelected
+            ? 'bg-[#D73948] text-white border-[#D73948] ring-2 ring-white'
+            : isVisited
+              ? 'bg-[var(--t-bg-bright)] text-[var(--t-text-sec)] border-[var(--t-border-default)]'
+              : 'bg-[var(--t-bg-fog)] text-[var(--t-text-main)] border-[var(--t-border-default)]'
+        }`;
+
+        const priceSpan = document.createElement('span');
+        priceSpan.textContent = priceLabel;
+        inner.appendChild(priceSpan);
+
+        if (villa.mergedReviewsCount > 0) {
+          const ratingSpan = document.createElement('span');
+          ratingSpan.className = `text-[10px] font-bold inline-flex items-center gap-0.5 ${
+            isSelected ? 'text-white/90' : 'text-[var(--t-text-sec)]'
+          }`;
+          ratingSpan.textContent = `★ ${ratingLabel}`;
+          inner.appendChild(ratingSpan);
+        }
+
+        wrapper.appendChild(inner);
+
+        inner.addEventListener('mouseenter', () => onHoverVillaRef.current(villa.publicId));
+        inner.addEventListener('click', (ev) => {
+          ev.stopPropagation();
+          lastMarkerClickAtRef.current = Date.now();
+          onHoverVillaRef.current(villa.publicId);
+          setPreviewVilla(villa);
+          setVisitedIds((prev) => {
+            if (prev.has(villa.publicId)) return prev;
+            const next = new Set(prev);
+            next.add(villa.publicId);
+            return next;
+          });
+        });
+
+        const marker = new maplibregl.Marker({ element: wrapper, anchor: 'bottom' })
+          .setLngLat([lng, lat])
+          .addTo(map);
+        markersRef.current.push(marker);
       }
-
-      btn.addEventListener('mouseenter', () => onHoverVilla(villa.publicId));
-      btn.addEventListener('click', () => onSelectVilla(villa));
-
-      const marker = new maplibregl.Marker({ element: btn })
-        .setLngLat([villa.centroidLng, villa.centroidLat])
-        .addTo(map);
-      markersRef.current.push(marker);
     }
-  }, [villas, selectedVillaId, styleReadyTick, onHoverVilla, onSelectVilla]);
+  }, [
+    clusterIndex,
+    villaById,
+    selectedVillaId,
+    previewVilla,
+    visitedIds,
+    styleReadyTick,
+    viewportTick,
+  ]);
 
-  // Apply (and cache) the PostGIS/Shapely ST_Intersection GeoJSON overlay on initial load, hover, and theme switch.
+  // Show partner-safe approximate neighborhood zone
   useEffect(() => {
     const map = mapRef.current;
-    if (!map || styleReadyTick === 0 || !selectedVillaId) return;
-    let cancelled = false;
+    if (!map || styleReadyTick === 0) return;
+    const src = map.getSource('villa-approximate-zone') as maplibregl.GeoJSONSource | undefined;
+    if (!src) return;
 
-    const applyFeatureCollection = (fc: GeoJSON.FeatureCollection) => {
-      if (cancelled || !mapRef.current) return;
-      const source = mapRef.current.getSource('villa-intersection') as
-        | maplibregl.GeoJSONSource
-        | undefined;
-      if (source) {
-        source.setData(fc);
-      }
-      const foot = fc.features.find((f) => f.properties?.layerRole === 'intersection_footprint');
-      if (foot?.properties?.uncertaintyReductionPct != null) {
-        setActiveReduction(
-          `تقاطع دایره‌های ابهام: کاهش ${toFaDigits(Math.round(Number(foot.properties.uncertaintyReductionPct)))}٪ عدم قطعیت`,
-        );
-      }
-    };
-
-    const cached = intersectionCacheRef.current.get(selectedVillaId);
-    if (cached) {
-      applyFeatureCollection(cached);
+    if (!previewVilla) {
+      src.setData({ type: 'FeatureCollection', features: [] });
       return;
     }
 
-    void fetchVillaIntersection(selectedVillaId)
+    let cancelled = false;
+    const targetId = previewVilla.publicId;
+    const cached = intersectionCacheRef.current.get(targetId);
+    if (cached) {
+      src.setData(cached);
+      return;
+    }
+
+    void fetchVillaApproximateZone(targetId)
       .then((fc) => {
-        intersectionCacheRef.current.set(selectedVillaId, fc);
-        applyFeatureCollection(fc);
+        if (cancelled) return;
+        intersectionCacheRef.current.set(targetId, fc);
+        const liveSrc = mapRef.current?.getSource('villa-approximate-zone') as
+          | maplibregl.GeoJSONSource
+          | undefined;
+        liveSrc?.setData(fc);
       })
       .catch(() => undefined);
 
     return () => {
       cancelled = true;
     };
-  }, [selectedVillaId, styleReadyTick]);
+  }, [previewVilla, styleReadyTick]);
 
-  const handleSearchThisArea = () => {
+  const countByRegion = useMemo(
+    () => new Map(subregionStats.map((s) => [s.subregion, s.count])),
+    [subregionStats],
+  );
+
+  const handleZoom = (delta: number) => {
     const map = mapRef.current;
     if (!map) return;
-    const b = map.getBounds();
-    onApplyBboxFilter([b.getWest(), b.getSouth(), b.getEast(), b.getNorth()]);
+    map.easeTo({ zoom: map.getZoom() + delta, duration: 220 });
+  };
+
+  const handleRecenter = () => {
+    const map = mapRef.current;
+    if (!map) return;
+    const cam = subregion ? SUBREGION_CAMERA[subregion] : undefined;
+    programmaticMoveRef.current = true;
+    map.flyTo({
+      center: cam ? cam.center : KORDAN_DEFAULT_CENTER,
+      zoom: cam ? cam.zoom : KORDAN_DEFAULT_ZOOM,
+      duration: 450,
+    });
   };
 
   return (
-    <div className="relative w-full h-full rounded-xl overflow-hidden border border-[var(--t-border-default)] bg-[var(--t-bg-bright)]">
+    <div className="relative w-full h-full overflow-hidden bg-[#F3F2EE] torob-map-pane">
       <div ref={containerRef} className="w-full h-full" />
 
-      {/* Placed at start-3 (physical right in RTL) so it never overlaps NavigationControl at top-left. */}
-      <div className="absolute top-3 start-3 z-10 flex flex-wrap items-center gap-2 max-w-[calc(100%-56px)]">
-        <button
-          type="button"
-          onClick={handleSearchThisArea}
-          className="cursor-pointer px-3 py-1.5 rounded-lg bg-[var(--t-bg-fog)]/95 border border-[var(--t-border-default)] text-xs font-semibold text-[var(--t-text-main)] shadow-sm"
+      {/* Top Territory Bar & Auto-Search Toggle */}
+      <div className="absolute top-3 inset-x-3 z-20 flex flex-wrap items-center justify-between gap-2 pointer-events-none">
+        <div
+          style={{ boxShadow: 'var(--t-shadow-md)' }}
+          className="pointer-events-auto flex items-center gap-1 p-1 rounded-xl bg-[var(--t-bg-fog)] border border-[var(--t-border-default)] overflow-x-auto max-w-full"
         >
-          جستجو در کادر فعلی نقشه
-        </button>
-
-        {hasActiveBbox && (
           <button
             type="button"
-            onClick={() => onApplyBboxFilter(undefined)}
-            className="cursor-pointer px-2.5 py-1.5 rounded-lg bg-[var(--t-action-red-bg)] text-white text-xs font-semibold"
+            onClick={() => {
+              setPreviewVilla(null);
+              onSelectSubregion(undefined);
+              onApplyBboxFilter(undefined);
+            }}
+            className={`cursor-pointer h-7 px-2.5 rounded-lg text-[11px] font-bold transition-colors shrink-0 ${
+              !subregion && !hasActiveBbox
+                ? 'bg-[var(--t-ink-active-bg)] text-[var(--t-ink-active-fg)]'
+                : 'text-[var(--t-text-sec)] hover:text-[var(--t-text-main)]'
+            }`}
           >
-            پاک کردن کادر
+            همه
+          </button>
+          {KORDAN_NEIGHBORHOODS.map((n) => {
+            const active = subregion === n.name;
+            const count = countByRegion.get(n.name);
+            return (
+              <button
+                key={n.name}
+                type="button"
+                onMouseEnter={() => setHoveredSubregion(n.name)}
+                onMouseLeave={() => setHoveredSubregion(null)}
+                onClick={() => {
+                  setPreviewVilla(null);
+                  onSelectSubregion(active ? undefined : n.name);
+                }}
+                className={`cursor-pointer h-7 px-2.5 rounded-lg text-[11px] font-bold transition-colors flex items-center gap-1 tabular-fa shrink-0 ${
+                  active
+                    ? 'bg-[var(--t-action-red-bg)] text-white'
+                    : 'text-[var(--t-text-main)] hover:bg-[var(--t-bg-bright)]'
+                }`}
+              >
+                <span>{n.name}</span>
+                {count != null && (
+                  <span className={active ? 'opacity-85' : 'text-[var(--t-text-muted)]'}>
+                    {toFaDigits(count)}
+                  </span>
+                )}
+              </button>
+            );
+          })}
+        </div>
+
+        <div className="pointer-events-auto flex items-center gap-1.5">
+          <button
+            type="button"
+            onClick={() => {
+              const next = !autoSearchOnMove;
+              setAutoSearchOnMove(next);
+              if (next) emitCurrentBounds();
+              else onApplyBboxFilter(undefined);
+            }}
+            style={{ boxShadow: 'var(--t-shadow-md)' }}
+            className={`cursor-pointer h-8 px-3 rounded-xl border text-[11px] font-bold flex items-center gap-1.5 transition-colors ${
+              autoSearchOnMove
+                ? 'bg-[var(--t-ink-active-bg)] text-[var(--t-ink-active-fg)] border-transparent'
+                : 'bg-[var(--t-bg-fog)] text-[var(--t-text-main)] border-[var(--t-border-default)]'
+            }`}
+          >
+            <span
+              className={`w-3.5 h-3.5 rounded flex items-center justify-center border ${
+                autoSearchOnMove
+                  ? 'bg-[var(--t-action-red-bg)] border-transparent text-white'
+                  : 'border-[var(--t-border-strong)]'
+              }`}
+            >
+              {autoSearchOnMove && <Check className="w-2.5 h-2.5" aria-hidden="true" />}
+            </span>
+            <span>جستجو با حرکت نقشه</span>
+          </button>
+
+          {hasActiveBbox && !autoSearchOnMove && (
+            <button
+              type="button"
+              onClick={() => onApplyBboxFilter(undefined)}
+              style={{ boxShadow: 'var(--t-shadow-sm)' }}
+              className="cursor-pointer h-8 px-2.5 rounded-xl bg-[var(--t-bg-fog)] border border-[var(--t-border-default)] text-[11px] font-bold text-[var(--t-color-brand-red)] flex items-center gap-1"
+            >
+              <RotateCcw className="w-3 h-3" aria-hidden="true" />
+              <span>لغو محدوده</span>
+            </button>
+          )}
+        </div>
+      </div>
+
+      {/* Floating Vertical Control Rail (Zoom, Map/Satellite, Fullscreen, Recenter) */}
+      <div
+        className={`absolute end-3 z-20 flex flex-col items-center gap-2 ${
+          previewVilla ? 'bottom-32 sm:bottom-4' : 'bottom-20 lg:bottom-4'
+        }`}
+      >
+        {/* Zoom Pill */}
+        <div
+          style={{ boxShadow: 'var(--t-shadow-md)' }}
+          className="flex flex-col rounded-xl bg-[var(--t-bg-fog)] border border-[var(--t-border-default)] overflow-hidden divide-y divide-[var(--t-border-divider)]"
+        >
+          <button
+            type="button"
+            onClick={() => handleZoom(1)}
+            aria-label="بزرگنمایی نقشه"
+            className="cursor-pointer w-9 h-9 flex items-center justify-center text-[var(--t-text-main)] hover:bg-[var(--t-bg-bright)] transition-colors"
+          >
+            <Plus className="w-4 h-4" aria-hidden="true" />
+          </button>
+          <button
+            type="button"
+            onClick={() => handleZoom(-1)}
+            aria-label="کوچک‌نمایی نقشه"
+            className="cursor-pointer w-9 h-9 flex items-center justify-center text-[var(--t-text-main)] hover:bg-[var(--t-bg-bright)] transition-colors"
+          >
+            <Minus className="w-4 h-4" aria-hidden="true" />
+          </button>
+        </div>
+
+        {/* Map / Satellite Toggle */}
+        <button
+          type="button"
+          onClick={() => setLayerMode((m) => (m === 'map' ? 'satellite' : 'map'))}
+          aria-label={layerMode === 'map' ? 'نمای ماهواره‌ای' : 'نمای نقشه'}
+          title={layerMode === 'map' ? 'نمای ماهواره‌ای' : 'نمای نقشه'}
+          style={{ boxShadow: 'var(--t-shadow-md)' }}
+          className={`cursor-pointer w-9 h-9 rounded-xl border flex items-center justify-center transition-colors ${
+            layerMode === 'satellite'
+              ? 'bg-[var(--t-ink-active-bg)] text-[var(--t-ink-active-fg)] border-transparent'
+              : 'bg-[var(--t-bg-fog)] text-[var(--t-text-main)] border-[var(--t-border-default)] hover:bg-[var(--t-bg-bright)]'
+          }`}
+        >
+          {layerMode === 'map' ? (
+            <Layers className="w-4 h-4" aria-hidden="true" />
+          ) : (
+            <MapIcon className="w-4 h-4" aria-hidden="true" />
+          )}
+        </button>
+
+        {/* Expand / Split Toggle (Desktop) */}
+        {onToggleExpand && (
+          <button
+            type="button"
+            onClick={onToggleExpand}
+            aria-label={isExpanded ? 'بازگشت به نمای دوتایی' : 'گسترش نقشه'}
+            title={isExpanded ? 'بازگشت به نمای دوتایی' : 'گسترش نقشه'}
+            style={{ boxShadow: 'var(--t-shadow-md)' }}
+            className="hidden lg:flex cursor-pointer w-9 h-9 rounded-xl bg-[var(--t-bg-fog)] text-[var(--t-text-main)] border border-[var(--t-border-default)] hover:bg-[var(--t-bg-bright)] items-center justify-center transition-colors"
+          >
+            {isExpanded ? (
+              <Minimize2 className="w-4 h-4" aria-hidden="true" />
+            ) : (
+              <Maximize2 className="w-4 h-4" aria-hidden="true" />
+            )}
           </button>
         )}
 
+        {/* Recenter Button */}
         <button
           type="button"
-          onClick={() => setShowUnpaved((v) => !v)}
-          className={`cursor-pointer px-2.5 py-1.5 rounded-lg border text-xs font-medium ${
-            showUnpaved
-              ? 'bg-[var(--t-status-critical-bg)] text-[var(--t-status-critical-text)] border-[var(--t-action-red-bg)]'
-              : 'bg-[var(--t-bg-fog)]/95 text-[var(--t-text-sec)] border-[var(--t-border-default)]'
-          }`}
+          onClick={handleRecenter}
+          aria-label="بازگشت به نمای کل منطقه"
+          title="بازگشت به نمای کل منطقه"
+          style={{ boxShadow: 'var(--t-shadow-md)' }}
+          className="cursor-pointer w-9 h-9 rounded-full bg-[var(--t-ink-active-bg)] text-[var(--t-ink-active-fg)] hover:opacity-90 flex items-center justify-center transition-opacity"
         >
-          جاده‌های خاکی OSM
+          <Compass className="w-4 h-4" aria-hidden="true" />
         </button>
       </div>
 
-      <div className="absolute bottom-3 inset-x-3 z-10 px-3 py-2 rounded-lg bg-[var(--t-bg-fog)]/95 border border-[var(--t-border-default)] text-xs flex items-center justify-between gap-2">
-        <span className="text-[var(--t-text-sec)] truncate">
-          {activeReduction ?? 'روی هر ویلا هاور کنید تا تقاطع هندسی دایره‌های ابهام نمایش داده شود'}
-        </span>
-        <span className="font-semibold text-[var(--t-text-link)] shrink-0">
-          <bdi dir="ltr">MapLibre GL + OSM</bdi>
-        </span>
-      </div>
+      {/* Centered Bottom Preview Card */}
+      {previewVilla && (
+        <div
+          style={{ boxShadow: 'var(--t-shadow-lg)' }}
+          className="absolute bottom-4 inset-x-4 mx-auto max-w-[420px] z-30 rounded-2xl bg-[var(--t-bg-fog)] border border-[var(--t-border-default)] p-3 flex items-center gap-3"
+        >
+          <div className="relative w-24 h-20 rounded-xl overflow-hidden shrink-0 bg-[var(--t-bg-bright)]">
+            <img
+              src={previewVilla.photos[0]}
+              alt={previewVilla.canonicalTitle}
+              className="w-full h-full object-cover"
+            />
+            {previewVilla.propertyType && (
+              <span className="absolute top-1 start-1 px-1.5 py-0.5 rounded-md bg-zinc-950/75 text-white text-[9px] font-semibold">
+                {PROPERTY_TYPE_LABEL[previewVilla.propertyType]}
+              </span>
+            )}
+          </div>
+          <div className="flex-1 min-w-0 space-y-1">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-[11px] text-[var(--t-text-sec)] truncate tabular-fa">
+                {previewVilla.microLocation} · {toFaDigits(previewVilla.bedrooms)} خواب ·{' '}
+                {toFaDigits(previewVilla.buildingAreaSqm)} متر
+              </span>
+              <span className="inline-flex items-center gap-0.5 text-[11px] font-bold text-[var(--t-commerce-rating-fg)] tabular-fa shrink-0">
+                <Star className="w-3 h-3 fill-current" aria-hidden="true" />
+                {toFaDigits(previewVilla.bayesianRating.toFixed(1).replace('.', '٫'))}
+              </span>
+            </div>
+            <h3 className="text-sm font-bold text-[var(--t-text-main)] m-0 truncate">
+              {previewVilla.canonicalTitle}
+            </h3>
+            <div className="flex items-center justify-between gap-2 pt-0.5 tabular-fa">
+              <div className="min-w-0">
+                <span className="text-sm font-extrabold text-[var(--t-text-main)]">
+                  {formatToman(previewVilla.winningOffer.pricing.realTotalToman)}
+                </span>{' '}
+                <span className="text-[11px] text-[var(--t-text-sec)]">
+                  تومان · {PLATFORM_LABEL[previewVilla.winningOffer.platform]}
+                </span>
+                {previewVilla.arbitrageSavingToman >= 250_000 && (
+                  <div className="text-[10px] font-bold text-[var(--t-status-positive-text)]">
+                    {formatMillionLabel(previewVilla.arbitrageSavingToman)} ارزان‌تر · نفری{' '}
+                    {formatMapPrice(previewVilla.winningOffer.pricing.perPersonToman)}
+                  </div>
+                )}
+              </div>
+              <button
+                type="button"
+                onClick={() => onOpenDossier(previewVilla)}
+                className="cursor-pointer h-8 px-3 rounded-lg bg-[var(--t-action-red-bg)] hover:bg-[var(--t-action-red-bg-hover)] active:scale-[0.97] text-white text-xs font-bold transition-[background-color,transform] duration-150 shrink-0"
+              >
+                مقایسه {toFaDigits(previewVilla.evaluatedOffers.length)} سایت
+              </button>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={() => setPreviewVilla(null)}
+            aria-label="بستن پیش‌نمایش"
+            className="cursor-pointer self-start p-1 rounded-lg text-[var(--t-text-muted)] hover:bg-[var(--t-bg-bright)]"
+          >
+            <X className="w-4 h-4" aria-hidden="true" />
+          </button>
+        </div>
+      )}
     </div>
   );
 }

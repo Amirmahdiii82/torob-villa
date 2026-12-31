@@ -1,0 +1,8 @@
+node_modules
+.git
+.next
+dist
+apps/indexer
+*.pdf
+*.zip
+apps/api/env/.env.development
