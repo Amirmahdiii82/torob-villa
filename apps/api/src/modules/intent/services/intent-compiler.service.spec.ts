@@ -37,4 +37,16 @@ describe('IntentCompilerService', () => {
     expect(second.compilerSource).toBe('redis_cache');
     expect(second.guests).toBe(6);
   });
+
+  it('prevents free-tier LLMs from hallucinating 3 nights on standard 2-night Iranian weekends while honoring explicit 3-night spans', async () => {
+    const service = new IntentCompilerService();
+
+    const twoNightWeekend = await service.compile('۶ نفریم پنجشنبه و جمعه سهیلیه، استخر آبگرم');
+    expect(twoNightWeekend.nights).toBe(2);
+
+    const threeNightSpan = await service.compile(
+      '۴ بزرگسال و ۲ کودک زیر ۵ سال چهارشنبه تا شنبه کردان رزرو فوری',
+    );
+    expect(threeNightSpan.nights).toBe(3);
+  });
 });

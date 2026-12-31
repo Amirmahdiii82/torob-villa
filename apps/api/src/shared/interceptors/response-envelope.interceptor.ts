@@ -35,6 +35,7 @@ export class ResponseEnvelopeInterceptor implements NestInterceptor {
         if (req.method === 'GET') {
           const etag = weakEtagFor(data);
           res.setHeader('ETag', etag);
+          res.setHeader('Cache-Control', 'no-cache, must-revalidate');
           if (matchesIfNoneMatch(req.headers['if-none-match'], etag)) {
             res.statusCode = HttpStatus.NOT_MODIFIED;
             return undefined;

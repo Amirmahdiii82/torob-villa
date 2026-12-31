@@ -51,9 +51,10 @@ function createDefaultParams(): VillaSearchParams {
   };
 }
 
-const DEFAULT_PARAMS: VillaSearchParams = createDefaultParams();
-
-function parseParamsFromUrl(sp: URLSearchParams): {
+function parseParamsFromUrl(
+  sp: URLSearchParams,
+  baseDefaults: VillaSearchParams = createDefaultParams(),
+): {
   screen: 'home' | 'results';
   params: VillaSearchParams;
   villaId: string | null;
@@ -64,7 +65,7 @@ function parseParamsFromUrl(sp: URLSearchParams): {
   const villaId = sp.get('villa');
   const query = sp.get('q') ?? '';
 
-  const adults = Math.min(20, Math.max(1, Number(sp.get('adults')) || DEFAULT_PARAMS.adults!));
+  const adults = Math.min(20, Math.max(1, Number(sp.get('adults')) || baseDefaults.adults!));
   const childrenUnder5 = Math.min(10, Math.max(0, Number(sp.get('children')) || 0));
 
   const urlCheckIn = sp.get('checkIn');
@@ -72,9 +73,9 @@ function parseParamsFromUrl(sp: URLSearchParams): {
   const hasValidCheckIn = isValidIsoDate(urlCheckIn);
   const hasValidCheckOut = isValidIsoDate(urlCheckOut);
 
-  let nights = Math.min(14, Math.max(1, Number(sp.get('nights')) || DEFAULT_PARAMS.nights));
-  let checkIn = DEFAULT_PARAMS.checkIn;
-  let checkOut = DEFAULT_PARAMS.checkOut;
+  let nights = Math.min(14, Math.max(1, Number(sp.get('nights')) || baseDefaults.nights));
+  let checkIn = baseDefaults.checkIn;
+  let checkOut = baseDefaults.checkOut;
 
   if (hasValidCheckIn) {
     checkIn = urlCheckIn;
@@ -89,7 +90,7 @@ function parseParamsFromUrl(sp: URLSearchParams): {
     } else {
       checkOut = addDaysIso(urlCheckIn, nights);
     }
-  } else if (nights !== DEFAULT_PARAMS.nights && checkIn) {
+  } else if (nights !== baseDefaults.nights && checkIn) {
     checkOut = addDaysIso(checkIn, nights);
   }
 
@@ -136,12 +137,24 @@ function parseParamsFromUrl(sp: URLSearchParams): {
     query,
   );
 
+  const isResultsScreen = view === 'results' || hasFilterParam;
+
+  // Never let leftover URL params (?nights=3&checkOut=...) pollute the Home screen.
+  if (!isResultsScreen) {
+    return {
+      screen: 'home',
+      villaId,
+      query: '',
+      params: baseDefaults,
+    };
+  }
+
   return {
-    screen: view === 'results' || hasFilterParam ? 'results' : 'home',
+    screen: 'results',
     villaId,
     query,
     params: {
-      ...DEFAULT_PARAMS,
+      ...baseDefaults,
       adults,
       childrenUnder5,
       guests: Math.min(20, adults + childrenUnder5),
@@ -203,17 +216,28 @@ function writeStateToUrl(
     sp.delete(key);
   }
 
-  if (screen === 'results') sp.set('view', 'results');
+  const freshDefaults = createDefaultParams();
+
+  if (screen === 'home') {
+    if (villaId) sp.set('villa', villaId);
+    const nextHomeHref = url.toString();
+    if (nextHomeHref === window.location.href) return;
+    if (push) window.history.pushState({}, '', nextHomeHref);
+    else window.history.replaceState({}, '', nextHomeHref);
+    return;
+  }
+
+  sp.set('view', 'results');
   if (params.subregion) sp.set('region', params.subregion);
   const childrenUnder5 = params.childrenUnder5 ?? 0;
   const adults = params.adults ?? Math.max(1, params.guests - childrenUnder5);
   if (adults !== 4) sp.set('adults', String(adults));
   if (childrenUnder5 > 0) sp.set('children', String(childrenUnder5));
   if (params.nights !== 2) sp.set('nights', String(params.nights));
-  if (params.checkIn && params.checkIn !== DEFAULT_PARAMS.checkIn) {
+  if (params.checkIn && params.checkIn !== freshDefaults.checkIn) {
     sp.set('checkIn', params.checkIn);
   }
-  if (params.checkOut && params.checkOut !== DEFAULT_PARAMS.checkOut) {
+  if (params.checkOut && params.checkOut !== freshDefaults.checkOut) {
     sp.set('checkOut', params.checkOut);
   }
   const dayType = params.dayType ?? (params.isWeekend ? 'weekend' : 'weekday');
@@ -245,7 +269,7 @@ export default function HomePage() {
   const [isNight, setIsNight] = useState(false);
   const [mobilePane, setMobilePane] = useState<'list' | 'map'>('list');
   const [mapExpanded, setMapExpanded] = useState(false);
-  const [params, setParams] = useState<VillaSearchParams>(DEFAULT_PARAMS);
+  const [params, setParams] = useState<VillaSearchParams>(() => createDefaultParams());
   const [queryText, setQueryText] = useState('');
   const [compiledIntent, setCompiledIntent] = useState<CompiledIntentResponse | null>(null);
   const [villas, setVillas] = useState<RankedVilla[]>([]);
@@ -296,12 +320,13 @@ export default function HomePage() {
   const navigateScreen = useCallback(
     (nextScreen: 'home' | 'results', region?: string) => {
       if (nextScreen === 'home') {
+        const fresh = createDefaultParams();
         setScreen('home');
         setCompiledIntent(null);
         setQueryText('');
         setDossierVillaId(null);
-        setParams(DEFAULT_PARAMS);
-        writeStateToUrl('home', DEFAULT_PARAMS, null, '', true);
+        setParams(fresh);
+        writeStateToUrl('home', fresh, null, '', true);
         return;
       }
       setScreen('results');
@@ -403,17 +428,18 @@ export default function HomePage() {
     setIsCompiling(true);
     try {
       const compiled = await compileNaturalIntent(cleaned);
+      const freshBase = createDefaultParams();
       setCompiledIntent(compiled);
-      setParams((prev) => ({
-        ...prev,
+      setParams({
+        ...freshBase,
         guests: compiled.guests,
         adults: compiled.adults,
         childrenUnder5: compiled.childrenUnder5,
         nights: compiled.nights,
         isWeekend: compiled.isWeekend,
         dayType: compiled.dayType,
-        checkIn: compiled.checkIn ?? prev.checkIn,
-        checkOut: compiled.checkOut ?? prev.checkOut,
+        checkIn: compiled.checkIn ?? freshBase.checkIn,
+        checkOut: compiled.checkOut ?? freshBase.checkOut,
         maxBudgetToman: compiled.maxBudgetToman,
         subregion: compiled.subregion,
         propertyType: compiled.propertyType,
@@ -427,7 +453,7 @@ export default function HomePage() {
         onlyInstantBook: compiled.onlyInstantBook,
         onlyVerifiedSafe: compiled.onlyVerifiedSafe,
         minBedrooms: compiled.minBedrooms,
-      }));
+      });
     } catch {
       setLastFetch((prev) => ({
         ...prev,
@@ -451,16 +477,23 @@ export default function HomePage() {
   const handlePickSubregion = useCallback(
     (subregion?: string) => {
       setCompiledIntent(null);
+      if (screen === 'home') {
+        const fresh = { ...createDefaultParams(), subregion, bbox: undefined };
+        setParams(fresh);
+        setScreen('results');
+        writeStateToUrl('results', fresh, dossierVillaId, '', true);
+        return;
+      }
       setParams((prev) => ({ ...prev, subregion, bbox: undefined }));
       navigateScreen('results', subregion);
     },
-    [navigateScreen],
+    [screen, dossierVillaId, navigateScreen],
   );
 
   const handlePickCategory = (category: PropertyType | 'all') => {
     setCompiledIntent(null);
     setParams({
-      ...DEFAULT_PARAMS,
+      ...createDefaultParams(),
       propertyType: category === 'all' ? undefined : category,
     });
     setScreen('results');
@@ -469,7 +502,7 @@ export default function HomePage() {
   const handleResetFilters = () => {
     setCompiledIntent(null);
     setQueryText('');
-    setParams(DEFAULT_PARAMS);
+    setParams(createDefaultParams());
   };
 
   const handleResetAdvancedFilters = () => {

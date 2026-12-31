@@ -4,6 +4,7 @@ import { z } from 'zod';
 
 import {
   addDaysIso,
+  getTehranTodayIso,
   resolveStayDateWindow,
 } from '#modules/catalog/domain/calendar-date.util.js';
 import type { StayDayType } from '#modules/catalog/domain/catalog.types.js';
@@ -138,7 +139,8 @@ export class IntentCompilerService {
     }
 
     const normalizedForKey = normalizePersianIntentText(trimmed);
-    const cacheKey = `torob-villa:intent:v3:${createHash('sha256').update(normalizedForKey).digest('hex').slice(0, 16)}`;
+    const todayIso = getTehranTodayIso();
+    const cacheKey = `torob-villa:intent:v4:${todayIso}:${createHash('sha256').update(normalizedForKey).digest('hex').slice(0, 16)}`;
 
     if (this.cache) {
       try {
@@ -182,7 +184,19 @@ export class IntentCompilerService {
     const llmAmenities = (llm.amenities ?? []).filter((a) => VALID_AMENITIES.has(a));
     const mergedAmenities = llmAmenities.length > 0 ? llmAmenities : det.amenities;
 
-    const nights = llm.nights ?? det.nights;
+    // Guard against small free-tier LLMs hallucinating 3 nights on standard Iranian 2-night weekends ("پنجشنبه و جمعه").
+    const explicitTwoNightWeekend =
+      !/\d+\s*شب|(?:یک|یه|سه|چهار|پنج)\s*شب|چهارشنبه\s*تا\s*شنبه/.test(normalized) &&
+      /پنج\s*شنبه\s*(?:و|تا)\s*(?:جمعه|شنبه)|این\s*آخر\s*هفته/.test(normalized);
+    const hasExplicitDurationInText =
+      /\d+\s*(?:شب|روز)|(?:یک|یه|دو|سه|چهار|پنج|شش|هفت)\s*(?:شب|روز)|\S+\s*تا\s*\S+/.test(
+        normalized,
+      );
+    const nights = explicitTwoNightWeekend
+      ? 2
+      : hasExplicitDurationInText
+        ? (llm.nights ?? det.nights)
+        : det.nights;
 
     // Prefer explicit LLM guest/child breakdown so Persian words ("چهار بزرگسال و دو بچه") are honored.
     const childrenUnder5 = llm.childrenUnder5 ?? det.childrenUnder5;

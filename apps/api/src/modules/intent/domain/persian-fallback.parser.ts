@@ -1,7 +1,4 @@
-import {
-  addDaysIso,
-  resolveStayDateWindow,
-} from '#modules/catalog/domain/calendar-date.util.js';
+import { addDaysIso, resolveStayDateWindow } from '#modules/catalog/domain/calendar-date.util.js';
 import type { PropertyType, StayDayType } from '#modules/catalog/domain/catalog.types.js';
 
 export interface IntentChip {
@@ -234,8 +231,21 @@ export function parsePersianIntentFallback(rawQuery: string): CompiledSearchInte
     guests = Math.min(20, adults + childrenUnder5);
   }
 
-  const nightsMatch = /(\d{1,2})\s*شب/.exec(q);
-  const nights = nightsMatch ? Math.min(14, Math.max(1, Number(nightsMatch[1]))) : 2;
+  const nightsDigitMatch = /(\d{1,2})\s*شب/.exec(q);
+  const nightsWordMap: ReadonlyArray<[RegExp, number]> = [
+    [/(?:یک|یه)\s*شب/, 1],
+    [/دو\s*شب/, 2],
+    [/سه\s*شب/, 3],
+    [/چهار\s*شب/, 4],
+    [/پنج\s*شب/, 5],
+  ];
+  const matchedWordNights = nightsWordMap.find(([re]) => re.test(q))?.[1];
+  const spanThreeNights = /چهارشنبه\s*تا\s*شنبه|پنج\s*شنبه\s*تا\s*یکشنبه/.test(q);
+  const spanTwoNights = /پنج\s*شنبه\s*(?:و|تا)\s*(?:جمعه|شنبه)|چهارشنبه\s*تا\s*جمعه/.test(q);
+
+  const nights = nightsDigitMatch
+    ? Math.min(14, Math.max(1, Number(nightsDigitMatch[1])))
+    : (matchedWordNights ?? (spanThreeNights ? 3 : spanTwoNights ? 2 : 2));
 
   const negWeekend = /آخر\s*هفته\s*نه|نه\s*آخر\s*هفته/.test(q);
   const isPeak = /عید|نوروز|تعطیلات|پیک/.test(q);
@@ -306,16 +316,13 @@ export function parsePersianIntentFallback(rawQuery: string): CompiledSearchInte
   const requireVerifiedWarmPool = !negPool && /آبگرم|ابگرم|استخر/.test(q);
   const requireAsphaltRoad =
     !negRoad && /(?:آسفالت|اسفالت|بدون\s*خاکی|خاکی\s*نباش|خاکی\s*نداش)/.test(q);
-  const requireSignal4g =
-    !negSignal && /4g|۴g|اینترنت|آنتن|انتن|دورکار|وای\s*فای|فیبر/i.test(q);
+  const requireSignal4g = !negSignal && /4g|۴g|اینترنت|آنتن|انتن|دورکار|وای\s*فای|فیبر/i.test(q);
   const requireNoStairs = !negStairs && /بدون\s*پله|پله\s*نداش|سالمند|همکف|فلت|ویلچر/.test(q);
   const onlyInstantBook = /رزرو\s*(?:فوری|آنی)|بدون\s*تایید\s*میزبان/.test(q);
   const onlyVerifiedSafe = /بدون\s*ریسک|کم[\s\u200c]?ریسک|ریسک\s*نداش|مطمئن\s*باش/.test(q);
 
   const bedroomMatch = /(?:حداقل\s*)?(\d{1,2})\s*(?:اتاق\s*)?خواب(?:ه)?/.exec(q);
-  const minBedrooms = bedroomMatch
-    ? Math.min(10, Math.max(1, Number(bedroomMatch[1])))
-    : undefined;
+  const minBedrooms = bedroomMatch ? Math.min(10, Math.max(1, Number(bedroomMatch[1]))) : undefined;
 
   const core: Omit<CompiledSearchIntent, 'detectedChips' | 'advisorNote'> = {
     rawQuery,

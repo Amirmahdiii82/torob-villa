@@ -20,6 +20,7 @@ interface ApiEnvelope<T> {
 
 async function requestJson<T>(path: string, init?: RequestInit): Promise<ApiEnvelope<T>> {
   const res = await fetch(`${API_BASE}${path}`, {
+    cache: 'no-store',
     ...init,
     headers: {
       'Content-Type': 'application/json',
