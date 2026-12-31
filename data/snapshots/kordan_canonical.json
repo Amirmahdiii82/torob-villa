@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-31T10:51:25Z",
+  "generatedAt": "2026-12-31T18:21:06Z",
   "calendarStartDate": "2026-12-31",
   "calendarDays": 35,
   "corridor": "کردان، سهیلیه، چهارباغ، تهراندشت و رامجین (البرز)",
@@ -7,7 +7,7 @@
     "storage": "EPSG:4326",
     "metricProjection": "EPSG:32639"
   },
-  "osmSource": "cached_overpass_osm",
+  "osmSource": "live_overpass_osm",
   "osmWaysCount": 2743,
   "pipelineMetrics": {
     "rawListingsCrawled": 145,
@@ -53,7 +53,7 @@
       "doubleBookingRisk": false,
       "doubleBookingRiskLevel": "none",
       "doubleBookingDetail": null,
-      "lastPriceCheckedAt": "2026-12-31T10:51:25Z",
+      "lastPriceCheckedAt": "2026-12-31T18:21:06Z",
       "centroidLat": 35.876136,
       "centroidLng": 50.817586,
       "footprintAreaSqm": 913452.7,
@@ -1509,7 +1509,7 @@
       "doubleBookingRisk": false,
       "doubleBookingRiskLevel": "none",
       "doubleBookingDetail": null,
-      "lastPriceCheckedAt": "2026-12-31T10:51:25Z",
+      "lastPriceCheckedAt": "2026-12-31T18:21:06Z",
       "centroidLat": 35.851011,
       "centroidLng": 50.851009,
       "footprintAreaSqm": 1031474.1,
@@ -3007,7 +3007,7 @@
       "doubleBookingRisk": false,
       "doubleBookingRiskLevel": "none",
       "doubleBookingDetail": null,
-      "lastPriceCheckedAt": "2026-12-31T10:51:25Z",
+      "lastPriceCheckedAt": "2026-12-31T18:21:06Z",
       "centroidLat": 35.937756,
       "centroidLng": 50.821375,
       "footprintAreaSqm": 1073123.5,
@@ -4253,7 +4253,7 @@
       "doubleBookingRisk": true,
       "doubleBookingRiskLevel": "high",
       "doubleBookingDetail": "در جاجیگا برای آخر هفته تکمیل است، اما تقویم اتاقک و جاباما (9 روز پیش به‌روز شده) هنوز باز نمایش داده می‌شود؛ احتمال لغو میزبان بالاست—پیش از پرداخت استعلام بگیرید.",
-      "lastPriceCheckedAt": "2026-12-31T10:51:25Z",
+      "lastPriceCheckedAt": "2026-12-31T18:21:06Z",
       "centroidLat": 35.896815,
       "centroidLng": 50.730811,
       "footprintAreaSqm": 1408347.4,
@@ -5519,7 +5519,7 @@
       "doubleBookingRisk": false,
       "doubleBookingRiskLevel": "none",
       "doubleBookingDetail": null,
-      "lastPriceCheckedAt": "2026-12-31T10:51:25Z",
+      "lastPriceCheckedAt": "2026-12-31T18:21:06Z",
       "centroidLat": 35.83646,
       "centroidLng": 50.767503,
       "footprintAreaSqm": 1338328.2,
@@ -7011,7 +7011,7 @@
       "doubleBookingRisk": false,
       "doubleBookingRiskLevel": "none",
       "doubleBookingDetail": null,
-      "lastPriceCheckedAt": "2026-12-31T10:51:25Z",
+      "lastPriceCheckedAt": "2026-12-31T18:21:06Z",
       "centroidLat": 35.86492,
       "centroidLng": 50.807754,
       "footprintAreaSqm": 1537095.4,
@@ -8060,7 +8060,7 @@
       "doubleBookingRisk": true,
       "doubleBookingRiskLevel": "watch",
       "doubleBookingDetail": "در اتاقک تکمیل و در جاجیگا و شب و جاباما باز است (هر دو اخیراً به‌روزرسانی شده‌اند؛ احتمال سهمیه‌بندی تقویم وجود دارد—پیش از پرداخت تاییدیه بگیرید).",
-      "lastPriceCheckedAt": "2026-12-31T10:51:25Z",
+      "lastPriceCheckedAt": "2026-12-31T18:21:06Z",
       "centroidLat": 35.946687,
       "centroidLng": 50.830445,
       "footprintAreaSqm": 1518536.9,
@@ -9587,7 +9587,7 @@
       "doubleBookingRisk": false,
       "doubleBookingRiskLevel": "none",
       "doubleBookingDetail": null,
-      "lastPriceCheckedAt": "2026-12-31T10:51:25Z",
+      "lastPriceCheckedAt": "2026-12-31T18:21:06Z",
       "centroidLat": 35.931357,
       "centroidLng": 50.814007,
       "footprintAreaSqm": 1538762.3,
@@ -11196,7 +11196,7 @@
       "doubleBookingRisk": false,
       "doubleBookingRiskLevel": "none",
       "doubleBookingDetail": null,
-      "lastPriceCheckedAt": "2026-12-31T10:51:25Z",
+      "lastPriceCheckedAt": "2026-12-31T18:21:06Z",
       "centroidLat": 35.937352,
       "centroidLng": 50.826115,
       "footprintAreaSqm": 1516891.6,
@@ -12493,7 +12493,7 @@
       "doubleBookingRisk": false,
       "doubleBookingRiskLevel": "none",
       "doubleBookingDetail": null,
-      "lastPriceCheckedAt": "2026-12-31T10:51:25Z",
+      "lastPriceCheckedAt": "2026-12-31T18:21:06Z",
       "centroidLat": 35.951066,
       "centroidLng": 50.808523,
       "footprintAreaSqm": 1836609.8,
@@ -14027,7 +14027,7 @@
       "doubleBookingRisk": false,
       "doubleBookingRiskLevel": "none",
       "doubleBookingDetail": null,
-      "lastPriceCheckedAt": "2026-12-31T10:51:25Z",
+      "lastPriceCheckedAt": "2026-12-31T18:21:06Z",
       "centroidLat": 35.94139,
       "centroidLng": 50.839063,
       "footprintAreaSqm": 1082279.3,
@@ -15008,8 +15008,8 @@
           "platformOfferId": "otaghak:otaghak_410550",
           "rawTitle": "کلبه جنگلی اقتصادی نسیم کردان (کردان)",
           "url": "https://www.otaghak.com/room/410550",
-          "advertisedBaseNightToman": 2600000,
-          "weekdayNightToman": 2600000,
+          "advertisedBaseNightToman": 3100000,
+          "weekdayNightToman": 3100000,
           "weekendNightToman": 4400000,
           "peakNightToman": 5950000,
           "multiNightDiscountPct": 5.0,
@@ -15046,31 +15046,31 @@
               "lastMinuteDiscountPct": 6.0
             },
             "2027-01-02": {
-              "priceToman": 2600000,
+              "priceToman": 3100000,
               "available": true,
               "minStay": 1,
               "dayKind": "weekday"
             },
             "2027-01-03": {
-              "priceToman": 2600000,
+              "priceToman": 3100000,
               "available": false,
               "minStay": 1,
               "dayKind": "weekday"
             },
             "2027-01-04": {
-              "priceToman": 2600000,
+              "priceToman": 3100000,
               "available": true,
               "minStay": 1,
               "dayKind": "weekday"
             },
             "2027-01-05": {
-              "priceToman": 2600000,
+              "priceToman": 3100000,
               "available": true,
               "minStay": 1,
               "dayKind": "weekday"
             },
             "2027-01-06": {
-              "priceToman": 2800000,
+              "priceToman": 3350000,
               "available": true,
               "minStay": 1,
               "dayKind": "weekday"
@@ -15088,31 +15088,31 @@
               "dayKind": "weekend"
             },
             "2027-01-09": {
-              "priceToman": 2650000,
+              "priceToman": 3150000,
               "available": true,
               "minStay": 1,
               "dayKind": "weekday"
             },
             "2027-01-10": {
-              "priceToman": 2650000,
+              "priceToman": 3150000,
               "available": true,
               "minStay": 1,
               "dayKind": "weekday"
             },
             "2027-01-11": {
-              "priceToman": 2650000,
+              "priceToman": 3150000,
               "available": true,
               "minStay": 1,
               "dayKind": "weekday"
             },
             "2027-01-12": {
-              "priceToman": 2650000,
+              "priceToman": 3150000,
               "available": true,
               "minStay": 1,
               "dayKind": "weekday"
             },
             "2027-01-13": {
-              "priceToman": 2850000,
+              "priceToman": 3400000,
               "available": true,
               "minStay": 1,
               "dayKind": "weekday"
@@ -15130,31 +15130,31 @@
               "dayKind": "peak"
             },
             "2027-01-16": {
-              "priceToman": 2550000,
+              "priceToman": 3050000,
               "available": false,
               "minStay": 1,
               "dayKind": "weekday"
             },
             "2027-01-17": {
-              "priceToman": 2550000,
+              "priceToman": 3050000,
               "available": true,
               "minStay": 1,
               "dayKind": "weekday"
             },
             "2027-01-18": {
-              "priceToman": 2550000,
+              "priceToman": 3050000,
               "available": true,
               "minStay": 1,
               "dayKind": "weekday"
             },
             "2027-01-19": {
-              "priceToman": 2550000,
+              "priceToman": 3050000,
               "available": true,
               "minStay": 1,
               "dayKind": "weekday"
             },
             "2027-01-20": {
-              "priceToman": 2750000,
+              "priceToman": 3300000,
               "available": true,
               "minStay": 1,
               "dayKind": "weekday"
@@ -15172,31 +15172,31 @@
               "dayKind": "weekend"
             },
             "2027-01-23": {
-              "priceToman": 2700000,
+              "priceToman": 3200000,
               "available": true,
               "minStay": 1,
               "dayKind": "weekday"
             },
             "2027-01-24": {
-              "priceToman": 2700000,
+              "priceToman": 3200000,
               "available": true,
               "minStay": 1,
               "dayKind": "weekday"
             },
             "2027-01-25": {
-              "priceToman": 2700000,
+              "priceToman": 3200000,
               "available": true,
               "minStay": 1,
               "dayKind": "weekday"
             },
             "2027-01-26": {
-              "priceToman": 2700000,
+              "priceToman": 3200000,
               "available": true,
               "minStay": 1,
               "dayKind": "weekday"
             },
             "2027-01-27": {
-              "priceToman": 2900000,
+              "priceToman": 3450000,
               "available": true,
               "minStay": 1,
               "dayKind": "weekday"
@@ -15214,31 +15214,31 @@
               "dayKind": "weekend"
             },
             "2027-01-30": {
-              "priceToman": 2600000,
+              "priceToman": 3100000,
               "available": true,
               "minStay": 1,
               "dayKind": "weekday"
             },
             "2027-01-31": {
-              "priceToman": 2600000,
+              "priceToman": 3100000,
               "available": true,
               "minStay": 1,
               "dayKind": "weekday"
             },
             "2027-02-01": {
-              "priceToman": 2600000,
+              "priceToman": 3100000,
               "available": true,
               "minStay": 1,
               "dayKind": "weekday"
             },
             "2027-02-02": {
-              "priceToman": 2600000,
+              "priceToman": 3100000,
               "available": true,
               "minStay": 1,
               "dayKind": "weekday"
             },
             "2027-02-03": {
-              "priceToman": 2800000,
+              "priceToman": 3350000,
               "available": true,
               "minStay": 1,
               "dayKind": "weekday"
@@ -15526,7 +15526,7 @@
       "doubleBookingRisk": false,
       "doubleBookingRiskLevel": "none",
       "doubleBookingDetail": null,
-      "lastPriceCheckedAt": "2026-12-31T10:51:25Z",
+      "lastPriceCheckedAt": "2026-12-31T18:21:06Z",
       "centroidLat": 35.940226,
       "centroidLng": 50.820989,
       "footprintAreaSqm": 1347516.6,
@@ -16838,7 +16838,7 @@
       "doubleBookingRisk": false,
       "doubleBookingRiskLevel": "none",
       "doubleBookingDetail": null,
-      "lastPriceCheckedAt": "2026-12-31T10:51:25Z",
+      "lastPriceCheckedAt": "2026-12-31T18:21:06Z",
       "centroidLat": 35.928558,
       "centroidLng": 50.829569,
       "footprintAreaSqm": 1523095.0,
@@ -18371,7 +18371,7 @@
       "doubleBookingRisk": true,
       "doubleBookingRiskLevel": "high",
       "doubleBookingDetail": "در اتاقک برای آخر هفته تکمیل است، اما تقویم جاجیگا و شب و جاباما (9 روز پیش به‌روز شده) هنوز باز نمایش داده می‌شود؛ احتمال لغو میزبان بالاست—پیش از پرداخت استعلام بگیرید.",
-      "lastPriceCheckedAt": "2026-12-31T10:51:25Z",
+      "lastPriceCheckedAt": "2026-12-31T18:21:06Z",
       "centroidLat": 35.936079,
       "centroidLng": 50.807826,
       "footprintAreaSqm": 1291277.5,
@@ -19867,7 +19867,7 @@
       "doubleBookingRisk": false,
       "doubleBookingRiskLevel": "none",
       "doubleBookingDetail": null,
-      "lastPriceCheckedAt": "2026-12-31T10:51:25Z",
+      "lastPriceCheckedAt": "2026-12-31T18:21:06Z",
       "centroidLat": 35.880647,
       "centroidLng": 50.808865,
       "footprintAreaSqm": 1200941.3,
@@ -21157,7 +21157,7 @@
       "doubleBookingRisk": false,
       "doubleBookingRiskLevel": "none",
       "doubleBookingDetail": null,
-      "lastPriceCheckedAt": "2026-12-31T10:51:25Z",
+      "lastPriceCheckedAt": "2026-12-31T18:21:06Z",
       "centroidLat": 35.871271,
       "centroidLng": 50.826213,
       "footprintAreaSqm": 1266406.5,
@@ -22680,7 +22680,7 @@
       "doubleBookingRisk": false,
       "doubleBookingRiskLevel": "none",
       "doubleBookingDetail": null,
-      "lastPriceCheckedAt": "2026-12-31T10:51:25Z",
+      "lastPriceCheckedAt": "2026-12-31T18:21:06Z",
       "centroidLat": 35.863734,
       "centroidLng": 50.810179,
       "footprintAreaSqm": 1216541.6,
@@ -24188,7 +24188,7 @@
       "doubleBookingRisk": false,
       "doubleBookingRiskLevel": "none",
       "doubleBookingDetail": null,
-      "lastPriceCheckedAt": "2026-12-31T10:51:25Z",
+      "lastPriceCheckedAt": "2026-12-31T18:21:06Z",
       "centroidLat": 35.881565,
       "centroidLng": 50.82539,
       "footprintAreaSqm": 2170696.4,
@@ -25537,7 +25537,7 @@
       "doubleBookingRisk": false,
       "doubleBookingRiskLevel": "none",
       "doubleBookingDetail": null,
-      "lastPriceCheckedAt": "2026-12-31T10:51:25Z",
+      "lastPriceCheckedAt": "2026-12-31T18:21:06Z",
       "centroidLat": 35.873982,
       "centroidLng": 50.804295,
       "footprintAreaSqm": 1350048.8,
@@ -27078,7 +27078,7 @@
       "doubleBookingRisk": false,
       "doubleBookingRiskLevel": "none",
       "doubleBookingDetail": null,
-      "lastPriceCheckedAt": "2026-12-31T10:51:25Z",
+      "lastPriceCheckedAt": "2026-12-31T18:21:06Z",
       "centroidLat": 35.867504,
       "centroidLng": 50.834557,
       "footprintAreaSqm": 1538762.3,
@@ -28689,7 +28689,7 @@
       "doubleBookingRisk": true,
       "doubleBookingRiskLevel": "watch",
       "doubleBookingDetail": "در اتاقک تکمیل و در جاجیگا و شب باز است (هر دو اخیراً به‌روزرسانی شده‌اند؛ احتمال سهمیه‌بندی تقویم وجود دارد—پیش از پرداخت تاییدیه بگیرید).",
-      "lastPriceCheckedAt": "2026-12-31T10:51:25Z",
+      "lastPriceCheckedAt": "2026-12-31T18:21:06Z",
       "centroidLat": 35.877195,
       "centroidLng": 50.818784,
       "footprintAreaSqm": 1499684.6,
@@ -29433,25 +29433,25 @@
               "dayKind": "weekend"
             },
             "2027-01-23": {
-              "priceToman": 2950000,
+              "priceToman": 3000000,
               "available": true,
               "minStay": 1,
               "dayKind": "weekday"
             },
             "2027-01-24": {
-              "priceToman": 2950000,
+              "priceToman": 3000000,
               "available": true,
               "minStay": 1,
               "dayKind": "weekday"
             },
             "2027-01-25": {
-              "priceToman": 2950000,
+              "priceToman": 3000000,
               "available": true,
               "minStay": 1,
               "dayKind": "weekday"
             },
             "2027-01-26": {
-              "priceToman": 2950000,
+              "priceToman": 3000000,
               "available": true,
               "minStay": 1,
               "dayKind": "weekday"
@@ -30027,7 +30027,7 @@
       "doubleBookingRisk": false,
       "doubleBookingRiskLevel": "none",
       "doubleBookingDetail": null,
-      "lastPriceCheckedAt": "2026-12-31T10:51:25Z",
+      "lastPriceCheckedAt": "2026-12-31T18:21:06Z",
       "centroidLat": 35.900039,
       "centroidLng": 50.738081,
       "footprintAreaSqm": 992040.5,
@@ -31529,7 +31529,7 @@
       "doubleBookingRisk": false,
       "doubleBookingRiskLevel": "none",
       "doubleBookingDetail": null,
-      "lastPriceCheckedAt": "2026-12-31T10:51:25Z",
+      "lastPriceCheckedAt": "2026-12-31T18:21:06Z",
       "centroidLat": 35.890492,
       "centroidLng": 50.722508,
       "footprintAreaSqm": 1214912.0,
@@ -33041,7 +33041,7 @@
       "doubleBookingRisk": false,
       "doubleBookingRiskLevel": "none",
       "doubleBookingDetail": null,
-      "lastPriceCheckedAt": "2026-12-31T10:51:25Z",
+      "lastPriceCheckedAt": "2026-12-31T18:21:06Z",
       "centroidLat": 35.896155,
       "centroidLng": 50.746658,
       "footprintAreaSqm": 1142588.5,
@@ -34307,7 +34307,7 @@
       "doubleBookingRisk": false,
       "doubleBookingRiskLevel": "none",
       "doubleBookingDetail": null,
-      "lastPriceCheckedAt": "2026-12-31T10:51:25Z",
+      "lastPriceCheckedAt": "2026-12-31T18:21:06Z",
       "centroidLat": 35.885839,
       "centroidLng": 50.731153,
       "footprintAreaSqm": 1237944.6,
@@ -35873,7 +35873,7 @@
       "doubleBookingRisk": false,
       "doubleBookingRiskLevel": "none",
       "doubleBookingDetail": null,
-      "lastPriceCheckedAt": "2026-12-31T10:51:25Z",
+      "lastPriceCheckedAt": "2026-12-31T18:21:06Z",
       "centroidLat": 35.902391,
       "centroidLng": 50.719878,
       "footprintAreaSqm": 1062902.1,
@@ -37048,25 +37048,25 @@
               "dayKind": "weekend"
             },
             "2027-01-30": {
-              "priceToman": 2950000,
+              "priceToman": 3000000,
               "available": true,
               "minStay": 1,
               "dayKind": "weekday"
             },
             "2027-01-31": {
-              "priceToman": 2950000,
+              "priceToman": 3000000,
               "available": true,
               "minStay": 1,
               "dayKind": "weekday"
             },
             "2027-02-01": {
-              "priceToman": 2950000,
+              "priceToman": 3000000,
               "available": true,
               "minStay": 1,
               "dayKind": "weekday"
             },
             "2027-02-02": {
-              "priceToman": 2950000,
+              "priceToman": 3000000,
               "available": true,
               "minStay": 1,
               "dayKind": "weekday"
@@ -37357,7 +37357,7 @@
       "doubleBookingRisk": false,
       "doubleBookingRiskLevel": "none",
       "doubleBookingDetail": null,
-      "lastPriceCheckedAt": "2026-12-31T10:51:25Z",
+      "lastPriceCheckedAt": "2026-12-31T18:21:06Z",
       "centroidLat": 35.889434,
       "centroidLng": 50.71532,
       "footprintAreaSqm": 1740121.7,
@@ -38639,7 +38639,7 @@
       "doubleBookingRisk": true,
       "doubleBookingRiskLevel": "high",
       "doubleBookingDetail": "در اتاقک برای آخر هفته تکمیل است، اما تقویم جاجیگا و شب و جاباما (9 روز پیش به‌روز شده) هنوز باز نمایش داده می‌شود؛ احتمال لغو میزبان بالاست—پیش از پرداخت استعلام بگیرید.",
-      "lastPriceCheckedAt": "2026-12-31T10:51:25Z",
+      "lastPriceCheckedAt": "2026-12-31T18:21:06Z",
       "centroidLat": 35.897569,
       "centroidLng": 50.728299,
       "footprintAreaSqm": 1128197.6,
@@ -40162,7 +40162,7 @@
       "doubleBookingRisk": false,
       "doubleBookingRiskLevel": "none",
       "doubleBookingDetail": null,
-      "lastPriceCheckedAt": "2026-12-31T10:51:25Z",
+      "lastPriceCheckedAt": "2026-12-31T18:21:06Z",
       "centroidLat": 35.854216,
       "centroidLng": 50.84403,
       "footprintAreaSqm": 948849.6,
@@ -41672,7 +41672,7 @@
       "doubleBookingRisk": false,
       "doubleBookingRiskLevel": "none",
       "doubleBookingDetail": null,
-      "lastPriceCheckedAt": "2026-12-31T10:51:25Z",
+      "lastPriceCheckedAt": "2026-12-31T18:21:06Z",
       "centroidLat": 35.85979,
       "centroidLng": 50.839789,
       "footprintAreaSqm": 1918891.5,
@@ -42983,7 +42983,7 @@
       "doubleBookingRisk": false,
       "doubleBookingRiskLevel": "none",
       "doubleBookingDetail": null,
-      "lastPriceCheckedAt": "2026-12-31T10:51:25Z",
+      "lastPriceCheckedAt": "2026-12-31T18:21:06Z",
       "centroidLat": 35.846172,
       "centroidLng": 50.857653,
       "footprintAreaSqm": 1907908.2,
@@ -43660,25 +43660,25 @@
               "dayKind": "peak"
             },
             "2027-01-16": {
-              "priceToman": 2950000,
+              "priceToman": 3000000,
               "available": true,
               "minStay": 1,
               "dayKind": "weekday"
             },
             "2027-01-17": {
-              "priceToman": 2950000,
+              "priceToman": 3000000,
               "available": true,
               "minStay": 1,
               "dayKind": "weekday"
             },
             "2027-01-18": {
-              "priceToman": 2950000,
+              "priceToman": 3000000,
               "available": true,
               "minStay": 1,
               "dayKind": "weekday"
             },
             "2027-01-19": {
-              "priceToman": 2950000,
+              "priceToman": 3000000,
               "available": true,
               "minStay": 1,
               "dayKind": "weekday"
@@ -44538,7 +44538,7 @@
       "doubleBookingRisk": false,
       "doubleBookingRiskLevel": "none",
       "doubleBookingDetail": null,
-      "lastPriceCheckedAt": "2026-12-31T10:51:25Z",
+      "lastPriceCheckedAt": "2026-12-31T18:21:06Z",
       "centroidLat": 35.850322,
       "centroidLng": 50.862537,
       "footprintAreaSqm": 1218545.7,
@@ -46099,7 +46099,7 @@
       "doubleBookingRisk": false,
       "doubleBookingRiskLevel": "none",
       "doubleBookingDetail": null,
-      "lastPriceCheckedAt": "2026-12-31T10:51:25Z",
+      "lastPriceCheckedAt": "2026-12-31T18:21:06Z",
       "centroidLat": 35.842611,
       "centroidLng": 50.847816,
       "footprintAreaSqm": 1866947.9,
@@ -47433,7 +47433,7 @@
       "doubleBookingRisk": false,
       "doubleBookingRiskLevel": "none",
       "doubleBookingDetail": null,
-      "lastPriceCheckedAt": "2026-12-31T10:51:25Z",
+      "lastPriceCheckedAt": "2026-12-31T18:21:06Z",
       "centroidLat": 35.857739,
       "centroidLng": 50.854999,
       "footprintAreaSqm": 1670861.0,
@@ -48951,7 +48951,7 @@
       "doubleBookingRisk": true,
       "doubleBookingRiskLevel": "watch",
       "doubleBookingDetail": "در اتاقک تکمیل و در جاجیگا و شب و جاباما باز است (هر دو اخیراً به‌روزرسانی شده‌اند؛ احتمال سهمیه‌بندی تقویم وجود دارد—پیش از پرداخت تاییدیه بگیرید).",
-      "lastPriceCheckedAt": "2026-12-31T10:51:25Z",
+      "lastPriceCheckedAt": "2026-12-31T18:21:06Z",
       "centroidLat": 35.839131,
       "centroidLng": 50.774177,
       "footprintAreaSqm": 1659133.0,
@@ -50497,7 +50497,7 @@
       "doubleBookingRisk": false,
       "doubleBookingRiskLevel": "none",
       "doubleBookingDetail": null,
-      "lastPriceCheckedAt": "2026-12-31T10:51:25Z",
+      "lastPriceCheckedAt": "2026-12-31T18:21:06Z",
       "centroidLat": 35.832544,
       "centroidLng": 50.760817,
       "footprintAreaSqm": 1152965.7,
@@ -51769,7 +51769,7 @@
       "doubleBookingRisk": false,
       "doubleBookingRiskLevel": "none",
       "doubleBookingDetail": null,
-      "lastPriceCheckedAt": "2026-12-31T10:51:25Z",
+      "lastPriceCheckedAt": "2026-12-31T18:21:06Z",
       "centroidLat": 35.842561,
       "centroidLng": 50.757958,
       "footprintAreaSqm": 1204837.0,
@@ -53291,7 +53291,7 @@
       "doubleBookingRisk": false,
       "doubleBookingRiskLevel": "none",
       "doubleBookingDetail": null,
-      "lastPriceCheckedAt": "2026-12-31T10:51:25Z",
+      "lastPriceCheckedAt": "2026-12-31T18:21:06Z",
       "centroidLat": 35.835074,
       "centroidLng": 50.778617,
       "footprintAreaSqm": 1817015.0,
@@ -54866,7 +54866,7 @@
       "doubleBookingRisk": false,
       "doubleBookingRiskLevel": "none",
       "doubleBookingDetail": null,
-      "lastPriceCheckedAt": "2026-12-31T10:51:25Z",
+      "lastPriceCheckedAt": "2026-12-31T18:21:06Z",
       "centroidLat": 35.829215,
       "centroidLng": 50.767641,
       "footprintAreaSqm": 1488927.5,
@@ -55927,8 +55927,8 @@
           "platformOfferId": "otaghak:otaghak_414386",
           "rawTitle": "کلبه چوبی استخردار آرامش رامجین (رامجین)",
           "url": "https://www.otaghak.com/room/414386",
-          "advertisedBaseNightToman": 2800000,
-          "weekdayNightToman": 2800000,
+          "advertisedBaseNightToman": 3200000,
+          "weekdayNightToman": 3200000,
           "weekendNightToman": 4700000,
           "peakNightToman": 6350000,
           "multiNightDiscountPct": 5.0,
@@ -55965,31 +55965,31 @@
               "lastMinuteDiscountPct": 6.0
             },
             "2027-01-02": {
-              "priceToman": 2800000,
+              "priceToman": 3200000,
               "available": true,
               "minStay": 1,
               "dayKind": "weekday"
             },
             "2027-01-03": {
-              "priceToman": 2800000,
+              "priceToman": 3200000,
               "available": true,
               "minStay": 1,
               "dayKind": "weekday"
             },
             "2027-01-04": {
-              "priceToman": 2800000,
+              "priceToman": 3200000,
               "available": true,
               "minStay": 1,
               "dayKind": "weekday"
             },
             "2027-01-05": {
-              "priceToman": 2800000,
+              "priceToman": 3200000,
               "available": true,
               "minStay": 1,
               "dayKind": "weekday"
             },
             "2027-01-06": {
-              "priceToman": 3000000,
+              "priceToman": 3450000,
               "available": true,
               "minStay": 1,
               "dayKind": "weekday"
@@ -56007,31 +56007,31 @@
               "dayKind": "weekend"
             },
             "2027-01-09": {
-              "priceToman": 2750000,
+              "priceToman": 3150000,
               "available": true,
               "minStay": 1,
               "dayKind": "weekday"
             },
             "2027-01-10": {
-              "priceToman": 2750000,
+              "priceToman": 3150000,
               "available": true,
               "minStay": 1,
               "dayKind": "weekday"
             },
             "2027-01-11": {
-              "priceToman": 2750000,
+              "priceToman": 3150000,
               "available": true,
               "minStay": 1,
               "dayKind": "weekday"
             },
             "2027-01-12": {
-              "priceToman": 2750000,
+              "priceToman": 3150000,
               "available": true,
               "minStay": 1,
               "dayKind": "weekday"
             },
             "2027-01-13": {
-              "priceToman": 2950000,
+              "priceToman": 3400000,
               "available": false,
               "minStay": 1,
               "dayKind": "weekday"
@@ -56049,31 +56049,31 @@
               "dayKind": "peak"
             },
             "2027-01-16": {
-              "priceToman": 2900000,
+              "priceToman": 3300000,
               "available": true,
               "minStay": 1,
               "dayKind": "weekday"
             },
             "2027-01-17": {
-              "priceToman": 2900000,
+              "priceToman": 3300000,
               "available": true,
               "minStay": 1,
               "dayKind": "weekday"
             },
             "2027-01-18": {
-              "priceToman": 2900000,
+              "priceToman": 3300000,
               "available": true,
               "minStay": 1,
               "dayKind": "weekday"
             },
             "2027-01-19": {
-              "priceToman": 2900000,
+              "priceToman": 3300000,
               "available": true,
               "minStay": 1,
               "dayKind": "weekday"
             },
             "2027-01-20": {
-              "priceToman": 3100000,
+              "priceToman": 3550000,
               "available": true,
               "minStay": 1,
               "dayKind": "weekday"
@@ -56091,31 +56091,31 @@
               "dayKind": "weekend"
             },
             "2027-01-23": {
-              "priceToman": 2800000,
+              "priceToman": 3200000,
               "available": true,
               "minStay": 1,
               "dayKind": "weekday"
             },
             "2027-01-24": {
-              "priceToman": 2800000,
+              "priceToman": 3200000,
               "available": true,
               "minStay": 1,
               "dayKind": "weekday"
             },
             "2027-01-25": {
-              "priceToman": 2800000,
+              "priceToman": 3200000,
               "available": true,
               "minStay": 1,
               "dayKind": "weekday"
             },
             "2027-01-26": {
-              "priceToman": 2800000,
+              "priceToman": 3200000,
               "available": false,
               "minStay": 1,
               "dayKind": "weekday"
             },
             "2027-01-27": {
-              "priceToman": 3000000,
+              "priceToman": 3450000,
               "available": true,
               "minStay": 1,
               "dayKind": "weekday"
@@ -56133,31 +56133,31 @@
               "dayKind": "weekend"
             },
             "2027-01-30": {
-              "priceToman": 2700000,
+              "priceToman": 3100000,
               "available": true,
               "minStay": 1,
               "dayKind": "weekday"
             },
             "2027-01-31": {
-              "priceToman": 2700000,
+              "priceToman": 3100000,
               "available": true,
               "minStay": 1,
               "dayKind": "weekday"
             },
             "2027-02-01": {
-              "priceToman": 2700000,
+              "priceToman": 3100000,
               "available": true,
               "minStay": 1,
               "dayKind": "weekday"
             },
             "2027-02-02": {
-              "priceToman": 2700000,
+              "priceToman": 3100000,
               "available": true,
               "minStay": 1,
               "dayKind": "weekday"
             },
             "2027-02-03": {
-              "priceToman": 2900000,
+              "priceToman": 3350000,
               "available": true,
               "minStay": 1,
               "dayKind": "weekday"
@@ -56199,7 +56199,7 @@
       "doubleBookingRisk": false,
       "doubleBookingRiskLevel": "none",
       "doubleBookingDetail": null,
-      "lastPriceCheckedAt": "2026-12-31T10:51:25Z",
+      "lastPriceCheckedAt": "2026-12-31T18:21:06Z",
       "centroidLat": 35.835053,
       "centroidLng": 50.765182,
       "footprintAreaSqm": 1652789.1,

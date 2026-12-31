@@ -26,6 +26,8 @@ from torob_indexer.spatial_geometry import (
     compute_multi_platform_footprint,
 )
 
+MIN_NIGHTLY_TOMAN = 3_000_000
+
 
 def _deterministic_gallery_embedding(cluster_idx: int, offer_offset: int) -> np.ndarray:
     """Produces normalized 8-dim deterministic feature vectors (synthetic benchmark interface)."""
@@ -191,13 +193,24 @@ def _build_rolling_daily_calendar(
     offer: NormalizedOffer,
     start_date: date,
     days: int = 35,
+    min_nightly_toman: int = MIN_NIGHTLY_TOMAN,
 ) -> dict[str, dict[str, Any]]:
     """Generates a realistic 35-day Iranian date-indexed calendar (Thu/Fri weekend,
     Friday slight dip vs Thursday, mid-month peak holiday bridge, and last-minute
     unsold discounts on upcoming weekends)."""
-    seed_bytes = hashlib.sha256(f"{villa_id}:{offer.platformOfferId if hasattr(offer, 'platformOfferId') else offer.platform_offer_id}".encode()).digest()
+    seed_bytes = hashlib.sha256(
+        f"{villa_id}:{offer.platformOfferId if hasattr(offer, 'platformOfferId') else offer.platform_offer_id}".encode()
+    ).digest()
     villa_hash = int.from_bytes(hashlib.sha256(villa_id.encode()).digest()[:4], "big")
     offer_hash = int.from_bytes(seed_bytes[:4], "big")
+
+    effective_floor = min_nightly_toman
+    if min_nightly_toman > 0:
+        net_factor = (1.0 - offer.platform_promo_discount_pct / 100.0) * (
+            1.0 + offer.guest_fee_pct / 100.0
+        )
+        if 0.0 < net_factor < 1.0:
+            effective_floor = _round_50k((min_nightly_toman / net_factor) + 25_000)
 
     calendar: dict[str, dict[str, Any]] = {}
     # Mark the 3rd Thu/Fri in the rolling window (days 14..20) as a holiday peak bridge.
@@ -239,6 +252,9 @@ def _build_rolling_daily_calendar(
         else:
             price_toman = _round_50k(base_rate)
 
+        if effective_floor > 0:
+            price_toman = max(effective_floor, price_toman)
+
         # Availability per specific date:
         # Week 0 upcoming Thu/Fri follows offer.weekend_available verbatim (preserving curated double-booking cases).
         if day_kind in ("weekend", "peak"):
@@ -279,6 +295,7 @@ def build_canonical_snapshot(
     snapshot_path: Path,
     golden_path: Path,
     fetch_live_osm: bool = True,
+    min_nightly_toman: int = MIN_NIGHTLY_TOMAN,
 ) -> dict[str, Any]:
     seed_villas: list[dict[str, Any]] = json.loads(seed_path.read_text(encoding="utf-8"))
     osm_fc: dict[str, Any] = json.loads(fallback_osm_path.read_text(encoding="utf-8"))
@@ -319,6 +336,20 @@ def build_canonical_snapshot(
         offers: list[NormalizedOffer] = [
             normalize_raw_listing(raw, platform=raw["platform"]) for raw in item["offers"]
         ]
+        if min_nightly_toman > 0:
+            for o in offers:
+                if o.advertised_base_night_toman < min_nightly_toman:
+                    raise ValueError(
+                        f"Seed offer '{o.platform_offer_id}' ({item['publicId']}) has "
+                        f"advertised_base_night_toman={o.advertised_base_night_toman:,} < "
+                        f"MIN_NIGHTLY_TOMAN ({min_nightly_toman:,}). Fix kordan_seed.json first."
+                    )
+                if o.weekend_night_toman < min_nightly_toman:
+                    raise ValueError(
+                        f"Seed offer '{o.platform_offer_id}' ({item['publicId']}) has "
+                        f"weekend_night_toman={o.weekend_night_toman:,} < "
+                        f"MIN_NIGHTLY_TOMAN ({min_nightly_toman:,}). Fix kordan_seed.json first."
+                    )
         raw_offer_count += len(offers)
 
         circles = [
@@ -404,7 +435,11 @@ def build_canonical_snapshot(
                         "isSimulatedListing": o.is_simulated_listing,
                         "weekendAvailable": o.weekend_available,
                         "dailyCalendar": _build_rolling_daily_calendar(
-                            item["publicId"], o, calendar_start_date, days=calendar_days
+                            item["publicId"],
+                            o,
+                            calendar_start_date,
+                            days=calendar_days,
+                            min_nightly_toman=min_nightly_toman,
                         ),
                         "obfuscatedLat": o.lat,
                         "obfuscatedLng": o.lng,
