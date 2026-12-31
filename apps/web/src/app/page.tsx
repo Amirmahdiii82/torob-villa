@@ -107,16 +107,11 @@ function parseParamsFromUrl(sp: URLSearchParams): {
 
   const rawSort = sp.get('sort');
   const sortMode: SortMode =
-    rawSort === 'smart' || rawSort === 'lowest_real' || rawSort === 'bait_trap'
-      ? rawSort
-      : 'smart';
+    rawSort === 'smart' || rawSort === 'lowest_real' || rawSort === 'bait_trap' ? rawSort : 'smart';
 
   const rawType = sp.get('type');
   const propertyType: PropertyType | undefined =
-    rawType === 'villa' ||
-    rawType === 'cabin' ||
-    rawType === 'duplex' ||
-    rawType === 'garden_villa'
+    rawType === 'villa' || rawType === 'cabin' || rawType === 'duplex' || rawType === 'garden_villa'
       ? rawType
       : undefined;
 
@@ -128,17 +123,17 @@ function parseParamsFromUrl(sp: URLSearchParams): {
 
   const hasFilterParam = Boolean(
     region ||
-      maxBudgetToman ||
-      propertyType ||
-      minBedrooms ||
-      (amenities && amenities.length > 0) ||
-      sp.get('pool') === '1' ||
-      sp.get('asphalt') === '1' ||
-      sp.get('signal') === '1' ||
-      sp.get('nostairs') === '1' ||
-      sp.get('instant') === '1' ||
-      sp.get('safe') === '1' ||
-      query,
+    maxBudgetToman ||
+    propertyType ||
+    minBedrooms ||
+    (amenities && amenities.length > 0) ||
+    sp.get('pool') === '1' ||
+    sp.get('asphalt') === '1' ||
+    sp.get('signal') === '1' ||
+    sp.get('nostairs') === '1' ||
+    sp.get('instant') === '1' ||
+    sp.get('safe') === '1' ||
+    query,
   );
 
   return {
@@ -300,10 +295,18 @@ export default function HomePage() {
 
   const navigateScreen = useCallback(
     (nextScreen: 'home' | 'results', region?: string) => {
-      setScreen(nextScreen);
-      const nextParams =
-        nextScreen === 'home' ? params : { ...params, subregion: region, bbox: undefined };
-      writeStateToUrl(nextScreen, nextParams, dossierVillaId, queryText, true);
+      if (nextScreen === 'home') {
+        setScreen('home');
+        setCompiledIntent(null);
+        setQueryText('');
+        setDossierVillaId(null);
+        setParams(DEFAULT_PARAMS);
+        writeStateToUrl('home', DEFAULT_PARAMS, null, '', true);
+        return;
+      }
+      setScreen('results');
+      const nextParams = { ...params, subregion: region, bbox: undefined };
+      writeStateToUrl('results', nextParams, dossierVillaId, queryText, true);
     },
     [params, dossierVillaId, queryText],
   );
@@ -393,50 +396,47 @@ export default function HomePage() {
     setParams((prev) => ({ ...prev, ...patch }));
   }, []);
 
-  const runNaturalSearch = useCallback(
-    async (raw: string) => {
-      const cleaned = raw.trim();
-      setScreen('results');
-      if (!cleaned) return;
-      setIsCompiling(true);
-      try {
-        const compiled = await compileNaturalIntent(cleaned);
-        setCompiledIntent(compiled);
-        setParams((prev) => ({
-          ...prev,
-          guests: compiled.guests,
-          adults: compiled.adults,
-          childrenUnder5: compiled.childrenUnder5,
-          nights: compiled.nights,
-          isWeekend: compiled.isWeekend,
-          dayType: compiled.dayType,
-          checkIn: compiled.checkIn ?? prev.checkIn,
-          checkOut: compiled.checkOut ?? prev.checkOut,
-          maxBudgetToman: compiled.maxBudgetToman,
-          subregion: compiled.subregion,
-          propertyType: compiled.propertyType,
-          vibe: compiled.vibe,
-          amenities: compiled.amenities.length > 0 ? compiled.amenities : undefined,
-          bbox: undefined,
-          requireVerifiedWarmPool: compiled.requireVerifiedWarmPool,
-          requireAsphaltRoad: compiled.requireAsphaltRoad,
-          requireSignal4g: compiled.requireSignal4g,
-          requireNoStairs: compiled.requireNoStairs,
-          onlyInstantBook: compiled.onlyInstantBook,
-          onlyVerifiedSafe: compiled.onlyVerifiedSafe,
-          minBedrooms: compiled.minBedrooms,
-        }));
-      } catch {
-        setLastFetch((prev) => ({
-          ...prev,
-          error: 'تحلیل متن جستجو با خطا مواجه شد؛ فیلترهای دستی همچنان فعال هستند.',
-        }));
-      } finally {
-        setIsCompiling(false);
-      }
-    },
-    [],
-  );
+  const runNaturalSearch = useCallback(async (raw: string) => {
+    const cleaned = raw.trim();
+    setScreen('results');
+    if (!cleaned) return;
+    setIsCompiling(true);
+    try {
+      const compiled = await compileNaturalIntent(cleaned);
+      setCompiledIntent(compiled);
+      setParams((prev) => ({
+        ...prev,
+        guests: compiled.guests,
+        adults: compiled.adults,
+        childrenUnder5: compiled.childrenUnder5,
+        nights: compiled.nights,
+        isWeekend: compiled.isWeekend,
+        dayType: compiled.dayType,
+        checkIn: compiled.checkIn ?? prev.checkIn,
+        checkOut: compiled.checkOut ?? prev.checkOut,
+        maxBudgetToman: compiled.maxBudgetToman,
+        subregion: compiled.subregion,
+        propertyType: compiled.propertyType,
+        vibe: compiled.vibe,
+        amenities: compiled.amenities.length > 0 ? compiled.amenities : undefined,
+        bbox: undefined,
+        requireVerifiedWarmPool: compiled.requireVerifiedWarmPool,
+        requireAsphaltRoad: compiled.requireAsphaltRoad,
+        requireSignal4g: compiled.requireSignal4g,
+        requireNoStairs: compiled.requireNoStairs,
+        onlyInstantBook: compiled.onlyInstantBook,
+        onlyVerifiedSafe: compiled.onlyVerifiedSafe,
+        minBedrooms: compiled.minBedrooms,
+      }));
+    } catch {
+      setLastFetch((prev) => ({
+        ...prev,
+        error: 'تحلیل متن جستجو با خطا مواجه شد؛ فیلترهای دستی همچنان فعال هستند.',
+      }));
+    } finally {
+      setIsCompiling(false);
+    }
+  }, []);
 
   const handleCompileSubmit = (e: FormEvent) => {
     e.preventDefault();
@@ -623,6 +623,7 @@ export default function HomePage() {
                       villa={v}
                       nights={params.nights}
                       guests={params.guests}
+                      showBaitPrice={params.sortMode === 'bait_trap'}
                       isSelected={selectedVillaId === v.publicId}
                       onHover={setSelectedVillaId}
                       onOpenDossier={handleOpenDossier}

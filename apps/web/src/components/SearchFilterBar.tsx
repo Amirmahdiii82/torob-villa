@@ -6,11 +6,7 @@ import { useEffect, useRef, useState } from 'react';
 import { JalaliDateRangePicker } from '@/components/JalaliDateRangePicker';
 import { PopoverDropdown, type DropdownOption } from '@/components/PopoverDropdown';
 import { formatMillionLabel, toFaDigits } from '@/lib/format-fa';
-import {
-  addDaysIso,
-  formatJalaliRangeFa,
-  getDefaultUpcomingWeekend,
-} from '@/lib/jalali-dates';
+import { addDaysIso, formatJalaliRangeFa, getDefaultUpcomingWeekend } from '@/lib/jalali-dates';
 import type {
   CompiledIntentResponse,
   PropertyType,
@@ -154,6 +150,25 @@ export function SearchFilterBar({
       onUpdateParams({ amenities: (params.amenities ?? []).filter((a) => a !== target) });
     }
   };
+
+  const hasManualActiveFilter = Boolean(
+    params.subregion ||
+    params.bbox ||
+    params.maxBudgetToman ||
+    params.propertyType ||
+    params.minBedrooms ||
+    params.requireVerifiedWarmPool ||
+    params.requireAsphaltRoad ||
+    params.requireSignal4g ||
+    params.requireNoStairs ||
+    params.onlyInstantBook ||
+    params.onlyVerifiedSafe ||
+    (params.amenities && params.amenities.length > 0) ||
+    params.sortMode !== 'smart' ||
+    (params.childrenUnder5 ?? 0) > 0 ||
+    params.guests !== 4 ||
+    params.nights !== 2,
+  );
 
   return (
     <section
@@ -302,9 +317,7 @@ export function SearchFilterBar({
                   </div>
 
                   <div className="space-y-1.5 pt-2 border-t border-[var(--t-border-divider)]">
-                    <span className="text-[var(--t-text-sec)] font-medium block">
-                      سقف بودجه کل
-                    </span>
+                    <span className="text-[var(--t-text-sec)] font-medium block">سقف بودجه کل</span>
                     <div className="flex flex-wrap gap-1.5">
                       {BUDGET_PRESETS.map((amount) => {
                         const active = params.maxBudgetToman === amount;
@@ -422,13 +435,26 @@ export function SearchFilterBar({
             </button>
           </div>
 
-          <PopoverDropdown
-            label="مرتب‌سازی"
-            value={params.sortMode}
-            options={SORT_OPTIONS}
-            align="end"
-            onChange={(sortMode) => onUpdateParams({ sortMode })}
-          />
+          <div className="flex items-center gap-2">
+            {hasManualActiveFilter && !compiledIntent && (
+              <button
+                type="button"
+                onClick={onClearIntent}
+                className="cursor-pointer h-9 px-3 rounded-xl border border-[var(--t-color-brand-red)]/30 bg-[var(--t-action-red-soft-bg)] text-[var(--t-color-brand-red)] hover:opacity-90 text-xs font-bold flex items-center gap-1 transition-opacity shrink-0"
+              >
+                <X className="w-3.5 h-3.5" aria-hidden="true" />
+                <span>پاک کردن فیلترها</span>
+              </button>
+            )}
+
+            <PopoverDropdown
+              label="مرتب‌سازی"
+              value={params.sortMode}
+              options={SORT_OPTIONS}
+              align="end"
+              onChange={(sortMode) => onUpdateParams({ sortMode })}
+            />
+          </div>
         </div>
 
         {/* Editable Intent Chips (only shown when natural-language search is active) */}

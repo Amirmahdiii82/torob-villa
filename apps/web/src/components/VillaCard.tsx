@@ -1,13 +1,6 @@
 'use client';
 
-import {
-  AlertTriangle,
-  ChevronLeft,
-  ChevronRight,
-  MapPin,
-  Star,
-  Zap,
-} from 'lucide-react';
+import { AlertTriangle, ChevronLeft, ChevronRight, MapPin, Star, Zap } from 'lucide-react';
 import { useState } from 'react';
 
 import {
@@ -24,6 +17,7 @@ interface VillaCardProps {
   villa: RankedVilla;
   nights: number;
   guests: number;
+  showBaitPrice?: boolean;
   isSelected: boolean;
   onHover: (publicId: string) => void;
   onOpenDossier: (villa: RankedVilla) => void;
@@ -36,6 +30,7 @@ export function VillaCard({
   villa,
   nights,
   guests,
+  showBaitPrice = false,
   isSelected,
   onHover,
   onOpenDossier,
@@ -43,6 +38,9 @@ export function VillaCard({
   const [photoIndex, setPhotoIndex] = useState(0);
   const photos = villa.photos.length > 0 ? villa.photos : [FALLBACK_SVG];
   const winner = villa.winningOffer;
+  const minAdvertisedBaseNight = Math.min(
+    ...villa.evaluatedOffers.map((o) => o.advertisedBaseNightToman),
+  );
   const poolClaim = villa.claims.pool_temp;
   const riskLevel = villa.doubleBookingRiskLevel ?? (villa.doubleBookingRisk ? 'high' : 'none');
 
@@ -250,6 +248,12 @@ export function VillaCard({
               ? `${winner.pricing.jalaliRangeLabel} · ${toFaDigits(guests)} نفر`
               : `${toFaDigits(nights)} شب · ${toFaDigits(guests)} نفر`}
           </div>
+
+          {showBaitPrice && (
+            <div className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-[var(--t-status-critical-bg)] text-[var(--t-status-critical-text)] text-[10px] font-bold">
+              <span>پایه تبلیغاتی: شبی {formatMapPrice(minAdvertisedBaseNight)}</span>
+            </div>
+          )}
 
           {winner.pricing.lastMinuteDiscountToman > 0 && (
             <div className="text-[10px] font-bold text-[var(--t-status-positive-text)]">
