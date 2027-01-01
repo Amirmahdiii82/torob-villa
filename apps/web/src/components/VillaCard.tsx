@@ -318,7 +318,7 @@ export function VillaCard({
 
           {showBaitPrice && (
             <div className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-[var(--t-status-critical-bg)] text-[var(--t-status-critical-text)] text-[10px] font-bold">
-              <span>پایه تبلیغاتی: شبی {formatMapPrice(minAdvertisedBaseNight)}</span>
+              <span>پایه وسط‌هفته: شبی {formatMapPrice(minAdvertisedBaseNight)}</span>
             </div>
           )}
 

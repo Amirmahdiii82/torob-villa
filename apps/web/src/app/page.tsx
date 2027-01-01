@@ -36,8 +36,8 @@ import type {
 function createDefaultParams(): VillaSearchParams {
   const wknd = getDefaultUpcomingWeekend();
   return {
-    guests: 4,
-    adults: 4,
+    guests: 2,
+    adults: 2,
     childrenUnder5: 0,
     nights: wknd.nights,
     isWeekend: true,

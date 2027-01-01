@@ -5,8 +5,13 @@ import { useEffect, useRef, useState } from 'react';
 
 import { JalaliDateRangePicker } from '@/components/JalaliDateRangePicker';
 import { PopoverDropdown, type DropdownOption } from '@/components/PopoverDropdown';
-import { formatMillionLabel, toFaDigits } from '@/lib/format-fa';
-import { addDaysIso, formatJalaliRangeFa, getDefaultUpcomingWeekend } from '@/lib/jalali-dates';
+import { DAY_TYPE_LABEL, formatMillionLabel, toFaDigits } from '@/lib/format-fa';
+import {
+  addDaysIso,
+  buildQuickDatePresets,
+  formatJalaliRangeFa,
+  getDefaultUpcomingWeekend,
+} from '@/lib/jalali-dates';
 import type {
   CompiledIntentResponse,
   PropertyType,
@@ -84,9 +89,13 @@ export function SearchFilterBar({
   const childrenUnder5 = params.childrenUnder5 ?? 0;
   const adults = params.adults ?? Math.max(1, params.guests - childrenUnder5);
   const fallbackWknd = getDefaultUpcomingWeekend();
+  const quickPresets = buildQuickDatePresets();
+  const weekendPreset = quickPresets.find((p) => p.id === 'this_weekend');
+  const midweekPreset = quickPresets.find((p) => p.id === 'midweek');
   const activeCheckIn = params.checkIn ?? fallbackWknd.checkIn;
   const activeCheckOut = params.checkOut ?? addDaysIso(activeCheckIn, params.nights);
   const dateRangeLabel = formatJalaliRangeFa(activeCheckIn, activeCheckOut);
+  const activeDayType = params.dayType ?? (params.isWeekend ? 'weekend' : 'weekday');
 
   const regionOptions: Array<DropdownOption<string>> = [
     {
@@ -208,7 +217,7 @@ export function SearchFilterBar({
                 <span className="text-[var(--t-border-strong)]">·</span>
                 <CalendarDays className="w-3.5 h-3.5 text-[var(--t-text-sec)]" aria-hidden="true" />
                 <span>
-                  {dateRangeLabel} ({toFaDigits(params.nights)} شب)
+                  {dateRangeLabel} ({toFaDigits(params.nights)} شب {DAY_TYPE_LABEL[activeDayType]})
                 </span>
                 {params.maxBudgetToman && (
                   <>
@@ -379,6 +388,54 @@ export function SearchFilterBar({
             </div>
 
             <span className="hidden md:inline-block h-5 w-px bg-[var(--t-border-divider)] mx-0.5" />
+
+            {/* Quick Midweek vs Weekend 1-click Switch */}
+            {midweekPreset && weekendPreset && (
+              <div
+                role="group"
+                aria-label="نوع تاریخ"
+                className="inline-flex items-center h-9 p-0.5 rounded-xl bg-[var(--t-bg-sunken)] border border-[var(--t-border-default)] text-xs font-semibold"
+              >
+                <button
+                  type="button"
+                  onClick={() =>
+                    onUpdateParams({
+                      checkIn: midweekPreset.checkIn,
+                      checkOut: addDaysIso(midweekPreset.checkIn, params.nights),
+                      nights: params.nights,
+                      dayType: 'weekday',
+                      isWeekend: false,
+                    })
+                  }
+                  className={`cursor-pointer h-8 px-2.5 rounded-[10px] transition-colors ${
+                    activeDayType === 'weekday'
+                      ? 'bg-[var(--t-bg-fog)] text-[var(--t-text-main)] shadow-sm font-bold'
+                      : 'text-[var(--t-text-sec)] hover:text-[var(--t-text-main)]'
+                  }`}
+                >
+                  وسط هفته
+                </button>
+                <button
+                  type="button"
+                  onClick={() =>
+                    onUpdateParams({
+                      checkIn: weekendPreset.checkIn,
+                      checkOut: addDaysIso(weekendPreset.checkIn, params.nights),
+                      nights: params.nights,
+                      dayType: 'weekend',
+                      isWeekend: true,
+                    })
+                  }
+                  className={`cursor-pointer h-8 px-2.5 rounded-[10px] transition-colors ${
+                    activeDayType === 'weekend' || activeDayType === 'peak'
+                      ? 'bg-[var(--t-bg-fog)] text-[var(--t-text-main)] shadow-sm font-bold'
+                      : 'text-[var(--t-text-sec)] hover:text-[var(--t-text-main)]'
+                  }`}
+                >
+                  آخر هفته
+                </button>
+              </div>
+            )}
 
             <button
               type="button"
